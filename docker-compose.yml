@@ -1,0 +1,90 @@
+services:
+  cowrie:
+    image: cowrie/cowrie:latest
+    container_name: honeypot-cowrie
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:2222:2222"
+      - "127.0.0.1:2223:2223"
+    volumes:
+      - ./cowrie/etc:/cowrie/cowrie-git/etc
+      - ./logs/cowrie:/cowrie/cowrie-git/var/log/cowrie
+      - ./quarantine:/quarantine
+    networks:
+      - honeypot-net
+
+  mock-ha:
+    build: ./mock-ha
+    container_name: honeypot-mock-ha
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8123:8123"
+    volumes:
+      - ./logs/mock-ha:/logs/mock-ha:z
+    networks:
+      - honeypot-net
+
+  pcap-mock-ha:
+    image: nicolaka/netshoot:latest
+    container_name: honeypot-pcap-ha
+    restart: unless-stopped
+    network_mode: "service:mock-ha"
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    command: >
+      tcpdump -i eth0 -U -Z root -C 10 -W 5
+      -w /pcaps/ha.pcap
+      'tcp port 8123'
+    volumes:
+      - ./pcaps:/pcaps:Z  
+    # develop:
+    #   watch:
+    #     - action: sync+restart
+    #       path: ./mock-ha/app.py
+    #       target: /app/app.py
+    depends_on:
+      - mock-ha
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.0
+    container_name: honeypot-es
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms1g -Xmx1g"
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+    networks:
+      - honeypot-net
+
+  logstash:
+    image: docker.elastic.co/logstash/logstash:8.15.0
+    container_name: honeypot-logstash
+    volumes:
+      - ./logstash/pipeline:/usr/share/logstash/pipeline:z
+      - ./logs:/logs:ro,z
+      - ./quarantine:/quarantine:ro,z
+    depends_on:
+      - elasticsearch
+    networks:
+      - honeypot-net
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.15.0
+    container_name: honeypot-kibana
+    ports:
+      - "127.0.0.1:5601:5601"
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+    depends_on:
+      - elasticsearch
+    networks:
+      - honeypot-net
+
+networks:
+  honeypot-net:
+    driver: bridge
+
+volumes:
+  es-data:
