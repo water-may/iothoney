@@ -7,8 +7,8 @@
    - `cowrie/`: SSH/Telnet with BusyBox verification (`echo`, `cat /bin/sh`), scrubbed banners, and fresh SSH host-keys on every container start.
    - `dionaea/`: HTTP/Payload capture with scrubbed banners.
    - `orchestrator/`: Config loader + periodic container reset script.
-3. `layer3_quarantine/`: Decoupled watcher for `wget`/`curl`/`tftp` commands; downloads ELF binaries into a `noexec` volume, computes SHA-256 + ELF architecture, logs JSON.
-4. `layer4_pipeline/`: Filebeat/Logstash -> Elasticsearch + Kibana. No raw PCAP storage.
+3. `layer3_quarantine/`: Decoupled watcher for `wget`/`curl`/`tftp` commands; downloads ELF binaries, computes SHA-256 + ELF architecture, logs JSON. Samples are written to the shared quarantine volume; mount that filesystem `noexec` on the host/VPS.
+4. `layer4_pipeline/`: Logstash -> Elasticsearch + Kibana, plus raw PCAP capture. Raw PCAPs are captured to `./pcaps/` by a tcpdump sidecar (ring-buffered: 10 MB per file, 5 files) alongside the ELK pipeline; `pcaps/` stays gitignored.
 
 ## Data Model (Use Exact Field Names in Logs & Pipelines)
 - `Attacker`: IP-Adresse, Zeitstempel_erster_Kontakt, Datum, bekannt
@@ -19,6 +19,7 @@
 
 ## Hard Rules (Grading Requirements)
 - Local Reproducibility: `docker-compose.yml` MUST run locally on a standard Docker bridge network (`make up`). Put VPS `macvlan` and `iptables` overrides in `docker-compose.vps.yml`.
+- Raw Capture: PCAP capture runs by default (`make up`) and rotates files in `./pcaps/`; it must never be committed and must not replace the ELK pipeline.
 - Testing: Every module must have unit tests in `tests/` runnable via `make test`.
 - Demo: `examples/simulate_attack.py` (`make demo`) must trigger scanner, SSH/ELF, and Smart-Home probes and print correlated ELK results.
 - Documentation: Add clear docstrings/comments to all key functions.

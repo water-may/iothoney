@@ -127,10 +127,13 @@ services:
     networks:
       - honeypot-net
 
+  # Raw PCAP capture sidecar. It shares mock-ha's network namespace, so it sees
+  # exactly the HTTP traffic that reaches the smart-home honeypot. tcpdump is
+  # ring-buffered (-C 10 = 10 MB per file, -W 5 = keep 5 files), which bounds
+  # disk usage while still leaving recent packets for offline analysis.
   pcap-mock-ha:
     image: nicolaka/netshoot:latest
     container_name: honeypot-pcap-ha
-    profiles: ["pcap-debug"]
     restart: unless-stopped
     network_mode: "service:mock-ha"
     cap_add:
@@ -138,10 +141,10 @@ services:
       - NET_RAW
     command: >
       tcpdump -i eth0 -U -Z root -C 10 -W 5
-      -w /pcaps/ha.pcap
+      -w /pcaps/honeypot.pcap
       'tcp port 8123'
     volumes:
-      - ./pcaps:/pcaps:Z  
+      - ./pcaps:/pcaps:Z
     # develop:
     #   watch:
     #     - action: sync+restart
@@ -157,6 +160,10 @@ services:
       - discovery.type=single-node
       - xpack.security.enabled=false
       - "ES_JAVA_OPTS=-Xms1g -Xmx1g"
+    ports:
+      # Loopback-only so `make demo` and the operator can query the results
+      # directly; the cluster itself still lives on the internal bridge network.
+      - "127.0.0.1:9200:9200"
     volumes:
       - es-data:/usr/share/elasticsearch/data
     networks:

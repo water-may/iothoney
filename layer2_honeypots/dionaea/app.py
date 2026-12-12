@@ -73,6 +73,15 @@ class DionaeaHandler(BaseHTTPRequestHandler):
     log_path: Path = Path("/logs/dionaea/requests.jsonl")
     quarantine_dir: Path = Path("/quarantine/dionaea")
 
+    def version_string(self) -> str:
+        """Return the configured decoy banner for the ``Server`` header.
+
+        Without this override ``BaseHTTPRequestHandler`` sends
+        ``nginx/1.18.0 `` (server_version plus an empty sys_version), which both
+        leaks the Python HTTP stack and ignores the deployment override.
+        """
+        return SERVER_HEADER
+
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
         """Silence the default stderr access log; we write our own JSONL."""
         return
@@ -141,7 +150,6 @@ class DionaeaHandler(BaseHTTPRequestHandler):
         self.send_response(404)
         self.send_header("Content-Type", "text/html")
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Server", SERVER_HEADER)
         self.send_header("Connection", "close")
         self.end_headers()
         self.wfile.write(body)

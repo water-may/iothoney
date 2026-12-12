@@ -21,10 +21,9 @@ import os
 import sys
 from pathlib import Path
 
-from cryptography.hazmat.backends import default_backend
-from cryptography.hazmat.primitives.asymmetric import ec, rsa
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from twisted.conch.ssh import keys
+# NOTE: ``cryptography`` and ``twisted`` are imported inside
+# ``generate_host_keys`` so that the deterministic file-handling helpers in this
+# module can be unit tested on a host that does not ship Cowrie's runtime stack.
 
 #: Directory the Cowrie sources live in (the image's WORKDIR).
 #: Note: the image already sets COWRIE_HOME=/cowrie (the parent directory),
@@ -56,16 +55,32 @@ def _write_key_pair(state_dir: Path, name: str, public_key: bytes, private_key: 
     private_path.chmod(0o600)
 
 
+def prune_stale_keys(state_dir: Path) -> None:
+    """Remove previously generated host keys from ``state_dir``.
+
+    Deleting the old pairs is what guarantees that a restart never reuses a
+    fingerprint; the function is separate so it can be unit tested without the
+    crypto stack.
+    """
+    state_dir.mkdir(parents=True, exist_ok=True)
+    for stale in state_dir.glob("ssh_host_*"):
+        stale.unlink(missing_ok=True)
+
+
 def generate_host_keys(state_dir: Path) -> list[str]:
     """Generate a fresh set of SSH host keys below ``state_dir``.
 
     Returns the list of key names that were written.  Any previous key files
     are removed first so that a restart can never reuse an old fingerprint.
     """
-    state_dir.mkdir(parents=True, exist_ok=True)
+    prune_stale_keys(state_dir)
 
-    for stale in state_dir.glob("ssh_host_*"):
-        stale.unlink(missing_ok=True)
+    # Imported here so the module stays importable without Cowrie's runtime
+    # dependencies (see the module docstring note).
+    from cryptography.hazmat.backends import default_backend
+    from cryptography.hazmat.primitives.asymmetric import ec, rsa
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from twisted.conch.ssh import keys
 
     written: list[str] = []
 

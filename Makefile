@@ -1,7 +1,15 @@
-.PHONY: up down test demo logs ps config clean
+.PHONY: up down test demo logs ps config clean audit
+
+# The test environment lives in a named Conda environment. `conda run` is
+# sensitive to a stale CONDA_SHLVL / CONDA_DEFAULT_ENV pair inherited from an
+# outer shell: activation then fails and PATH keeps pointing at another
+# interpreter. Clearing the three variables makes the activation deterministic
+# while still running inside the iothoney environment.
+CONDA_ENV ?= iothoney
+CONDA_RUN = env -u CONDA_SHLVL -u CONDA_DEFAULT_ENV -u CONDA_PROMPT_MODIFIER conda run -n $(CONDA_ENV)
 
 up:
-	docker compose up -d
+	docker compose up -d --build
 
 down:
 	docker compose down
@@ -16,10 +24,10 @@ ps:
 	docker compose ps
 
 test:
-	conda run -n iothoney pytest tests/
+	$(CONDA_RUN) pytest tests/
 
 demo:
-	python3 examples/simulate_attack.py
+	$(CONDA_RUN) python examples/simulate_attack.py
 
 clean:
 	docker compose down -v --remove-orphans

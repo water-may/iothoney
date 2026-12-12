@@ -1,3 +1,16 @@
+"""Emulated Home Assistant instance for the smart-home honeypot.
+
+The mock answers the routes a scanner or an IoT botnet expects (UI, REST API
+state/config endpoints, catch-all login page), records every request as JSONL
+with the canonical German data-model fields, and scrubs the framework banner
+from all responses. It is intentionally stateless: nothing an attacker sends is
+stored outside the log directory.
+
+Run with::
+
+    python app.py          # 0.0.0.0:8123 behind the Layer 1 Nginx proxy
+"""
+
 from datetime import datetime, timezone
 import json
 import os
