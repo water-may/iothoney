@@ -14,7 +14,7 @@ services:
       - honeypot-net
 
   mock-ha:
-    build: ./mock-ha
+    build: ./layer2_honeypots/smarthome/home-assistant-mock
     container_name: honeypot-mock-ha
     restart: unless-stopped
     ports:
@@ -27,6 +27,7 @@ services:
   pcap-mock-ha:
     image: nicolaka/netshoot:latest
     container_name: honeypot-pcap-ha
+    profiles: ["pcap-debug"]
     restart: unless-stopped
     network_mode: "service:mock-ha"
     cap_add:
@@ -41,7 +42,7 @@ services:
     # develop:
     #   watch:
     #     - action: sync+restart
-    #       path: ./mock-ha/app.py
+    #       path: ./layer2_honeypots/smarthome/home-assistant-mock/app.py
     #       target: /app/app.py
     depends_on:
       - mock-ha
@@ -62,7 +63,7 @@ services:
     image: docker.elastic.co/logstash/logstash:8.15.0
     container_name: honeypot-logstash
     volumes:
-      - ./logstash/pipeline:/usr/share/logstash/pipeline:z
+      - ./layer4_pipeline/logstash/pipeline:/usr/share/logstash/pipeline:z
       - ./logs:/logs:ro,z
       - ./quarantine:/quarantine:ro,z
     depends_on:
