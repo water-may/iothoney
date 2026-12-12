@@ -16,7 +16,7 @@ ps:
 	docker compose ps
 
 test:
-	pytest tests/
+	conda run -n iothoney pytest tests/
 
 demo:
 	python3 examples/simulate_attack.py

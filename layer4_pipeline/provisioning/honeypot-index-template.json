@@ -1,0 +1,54 @@
+{
+  "index_patterns": ["honeypot-*"],
+  "priority": 300,
+  "template": {
+    "settings": {
+      "number_of_shards": 1,
+      "number_of_replicas": 0
+    },
+    "mappings": {
+      "dynamic": true,
+      "properties": {
+        "IP-Adresse": { "type": "ip" },
+        "Zeitstempel_erster_Kontakt": { "type": "date" },
+        "Datum": { "type": "date" },
+        "bekannt": { "type": "boolean" },
+        "Session_ID": { "type": "keyword" },
+        "Startzeit": { "type": "date" },
+        "Endzeit": { "type": "date" },
+        "Protokoll": { "type": "keyword" },
+        "Port": { "type": "integer" },
+        "Log_ID": { "type": "keyword" },
+        "Zeitstempel": { "type": "date" },
+        "Angriffskategorie": { "type": "keyword" },
+        "Payload": {
+          "type": "text",
+          "fields": { "raw": { "type": "keyword", "ignore_above": 2048 } }
+        },
+        "Anzahl_Container": { "type": "integer" },
+        "Logginglevel": { "type": "keyword" },
+        "aktive_Dienste": { "type": "keyword" },
+        "simulierter_Dienst": {
+          "type": "nested",
+          "properties": {
+            "Service_ID": { "type": "keyword" },
+            "Kategorie": { "type": "keyword" },
+            "Exposed_Port": { "type": "integer" },
+            "Docker_Container_ID": { "type": "keyword" },
+            "Status": { "type": "keyword" }
+          }
+        },
+        "source_type": { "type": "keyword" },
+        "tags": { "type": "keyword" },
+        "sha256": { "type": "keyword" },
+        "e_machine": { "type": "integer" },
+        "elf_class": { "type": "integer" },
+        "is_elf": { "type": "boolean" },
+        "size_bytes": { "type": "long" }
+      }
+    }
+  },
+  "_meta": {
+    "description": "Canonical iothoney 5-entity log mappings; installed by the Layer 4 provisioner"
+  }
+}

@@ -13,6 +13,25 @@ services:
     networks:
       - honeypot-net
 
+  quarantine-init:
+    image: busybox:1.36
+    container_name: honeypot-quarantine-init
+    user: "0:0"
+    restart: "no"
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - FOWNER
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - quarantine-data:/quarantine:rw,z
+    command:
+      - sh
+      - -c
+      - "chown 0:${HONEYPOT_GID:-1000} /quarantine && chmod 2770 /quarantine"
+
   cowrie:
     image: cowrie/cowrie:latest
     container_name: honeypot-cowrie
@@ -23,9 +42,54 @@ services:
     volumes:
       - ./layer2_honeypots/cowrie/etc/cowrie.cfg:/cowrie/cowrie-git/etc/cowrie.cfg:ro
       - ./logs/cowrie:/cowrie/cowrie-git/var/log/cowrie
-      - ./quarantine:/quarantine
+      - quarantine-data:/quarantine:rw,z
+    group_add:
+      - "${HONEYPOT_GID:-1000}"
     tmpfs:
       - "/cowrie/cowrie-git/var/lib/cowrie:uid=999,gid=999"
+    depends_on:
+      quarantine-init:
+        condition: service_completed_successfully
+    networks:
+      - honeypot-net
+
+  quarantine-watcher:
+    image: python:3.12-slim
+    container_name: honeypot-quarantine-watcher
+    user: "${HONEYPOT_UID:-1000}:${HONEYPOT_GID:-1000}"
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 256m
+    environment:
+      PYTHONDONTWRITEBYTECODE: "1"
+    command:
+      - python
+      - /app/quarantine_elf.py
+      - --watch
+      - --cowrie-log
+      - /logs/cowrie/cowrie.json
+      - --quarantine-dir
+      - /quarantine
+      - --metadata-log
+      - /logs/quarantine/events.jsonl
+      - --state-file
+      - /logs/quarantine/cowrie.offset.json
+    volumes:
+      - ./layer3_quarantine/quarantine_elf.py:/app/quarantine_elf.py:ro,z
+      - ./logs/cowrie:/logs/cowrie:ro,z
+      - ./logs/quarantine:/logs/quarantine:rw,z
+      - quarantine-data:/quarantine:rw,z
+    depends_on:
+      quarantine-init:
+        condition: service_completed_successfully
+      cowrie:
+        condition: service_started
     networks:
       - honeypot-net
 
@@ -104,9 +168,15 @@ services:
     volumes:
       - ./layer4_pipeline/logstash/pipeline:/usr/share/logstash/pipeline:z
       - ./logs:/logs:ro,z
-      - ./quarantine:/quarantine:ro,z
+      - quarantine-data:/quarantine:ro,z
+      # Persist sincedb offsets so a Logstash restart does not re-ingest the
+      # whole log directory and duplicate documents in Elasticsearch.
+      - logstash-data:/usr/share/logstash/data
     depends_on:
-      - elasticsearch
+      elasticsearch:
+        condition: service_started
+      elk-provisioner:
+        condition: service_completed_successfully
     networks:
       - honeypot-net
 
@@ -122,9 +192,38 @@ services:
     networks:
       - honeypot-net
 
+  elk-provisioner:
+    image: curlimages/curl:8.12.1
+    container_name: honeypot-elk-provisioner
+    restart: "no"
+    entrypoint:
+      - /bin/sh
+      - /provisioning/provision-elk.sh
+    volumes:
+      - ./layer4_pipeline/provisioning:/provisioning:ro,z
+    depends_on:
+      - elasticsearch
+      - kibana
+    networks:
+      - honeypot-net
+
 networks:
   honeypot-net:
     driver: bridge
 
 volumes:
   es-data:
+  logstash-data:
+  quarantine-data:
+    driver: local
+    # The samples live on a host bind mount requested with noexec. Note that
+    # Docker 29's local driver ignores the noexec bind option (verified: a 0755
+    # probe still executes inside the watcher), so non-executability is also
+    # enforced in code: Cowrie and the watcher are the only writers and store
+    # mode-0600 files, while Logstash mounts the volume read-only. On a VPS,
+    # mount the parent filesystem (or this directory) with noexec so the kernel
+    # flag applies.
+    driver_opts:
+      type: none
+      o: bind,noexec
+      device: ${HONEYPOT_QUARANTINE_PATH:-${PWD}/quarantine}

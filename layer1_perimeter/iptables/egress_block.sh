@@ -9,6 +9,7 @@ readonly HONEYPOT_SUBNET="${HONEYPOT_SUBNET:-}"
 readonly HONEYPOT_SUBNET_V6="${HONEYPOT_SUBNET_V6:-}"
 readonly MANAGEMENT_CIDRS="${MANAGEMENT_CIDRS:-}"
 readonly MANAGEMENT_TCP_PORTS="${MANAGEMENT_TCP_PORTS:-22,443}"
+readonly QUARANTINE_WATCHER_IP="${QUARANTINE_WATCHER_IP:-}"
 
 fail() {
     printf 'egress_block: %s\n' "$*" >&2
@@ -49,6 +50,15 @@ apply_family() {
     "${binary}" -A "${CHAIN}" -s "${subnet}" -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
     "${binary}" -A "${CHAIN}" -s "${subnet}" -p udp --dport 53 -j ACCEPT
     "${binary}" -A "${CHAIN}" -s "${subnet}" -p tcp --dport 53 -j ACCEPT
+
+    # The Layer 3 downloader is an explicit, IP-scoped exception. Its fetcher
+    # independently rejects private destinations and only uses HTTP(S)/TFTP.
+    if [[ "${family}" == "ipv4" && -n "${QUARANTINE_WATCHER_IP}" ]]; then
+        "${binary}" -A "${CHAIN}" -s "${QUARANTINE_WATCHER_IP}" \
+            -p tcp -m multiport --dports 80,443 -j ACCEPT
+        "${binary}" -A "${CHAIN}" -s "${QUARANTINE_WATCHER_IP}" \
+            -p udp --dport 69 -j ACCEPT
+    fi
 
     if [[ -n "${MANAGEMENT_CIDRS}" ]]; then
         IFS=',' read -r -a management_entries <<< "${MANAGEMENT_CIDRS}"

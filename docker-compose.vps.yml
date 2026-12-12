@@ -19,6 +19,13 @@ services:
     ports: !override
       - "1883:1883"
 
+  # The egress-blocking script permits this fixed downloader address to reach
+  # only public HTTP(S)/TFTP ports; set it within the chosen macvlan subnet.
+  quarantine-watcher:
+    networks:
+      honeypot-net:
+        ipv4_address: ${HONEYPOT_QUARANTINE_WATCHER_IP:-192.0.2.20}
+
   # Port 80 is owned by Nginx; the proxy routes /_dionaea/ internally.
   dionaea:
     ports: !override []

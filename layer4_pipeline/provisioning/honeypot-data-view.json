@@ -1,0 +1,8 @@
+{
+  "data_view": {
+    "id": "honeypot-logs",
+    "name": "Honeypot Logs",
+    "title": "honeypot-*",
+    "timeFieldName": "@timestamp"
+  }
+}
