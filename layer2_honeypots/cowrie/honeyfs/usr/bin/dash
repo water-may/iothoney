@@ -1,0 +1,18 @@
+#!/bin/sh
+#
+# Minimal POSIX shell used for the BusyBox verification probe.
+#
+# Attackers fingerprint an embedded device with the classic two-step check:
+#   1. run 'echo'            -> does the shell interpret builtins at all?
+#   2. run 'cat /bin/sh'     -> is /bin/sh a real BusyBox binary?
+#
+# Cowrie resolves /bin/sh to /usr/bin/sh, which is a symlink to dash.  This
+# file is what 'cat /bin/sh' prints instead: a BusyBox banner, so the probe
+# reports the expected "BusyBox v1.35.0" string and the attacker continues
+# with the next verification step.
+#
+BusyBox v1.35.0 (2023-11-07 18:53:09 UTC) multi-call binary.
+
+Usage: busybox [function] [arguments]...
+       busybox --list[-full]
+       busybox --install [-s] [DIR]

@@ -1,9 +1,30 @@
 from datetime import datetime, timezone
 import json
+import os
 import uuid
 from flask import Flask, jsonify, request
+from werkzeug.serving import WSGIRequestHandler
 
 app = Flask(__name__)
+
+# Value of the "Server" header. A stock Werkzeug banner tells an attacker
+# immediately that this is not a real Home Assistant install.
+SERVER_HEADER = os.environ.get("HONEYPOT_SERVER_HEADER", "nginx/1.18.0 (Ubuntu)")
+
+
+class ScrubbedRequestHandler(WSGIRequestHandler):
+    """Override Werkzeug's transport-level framework banner."""
+
+    def version_string(self) -> str:
+        """Return the configured decoy banner instead of a Werkzeug version."""
+        return SERVER_HEADER
+
+    def send_response(self, code: int, message: str | None = None) -> None:
+        """Send status and date without adding a second Server header."""
+        self.log_request(code)
+        self.send_response_only(code, message)
+        self.send_header("Date", self.date_time_string())
+
 
 FAKE_STATES = [
     {
@@ -25,6 +46,12 @@ FAKE_STATES = [
 
 
 def classify_route(path: str) -> str:
+    """Map a request path to a coarse attack category.
+
+    The category is what ends up in ``Angriffskategorie`` in the log, so it
+    is kept coarse on purpose: it describes the *kind* of interaction, not
+    the exact route.
+    """
     clean = path.strip("/")
     if clean in ("", "lovelace", "dashboard"):
         return "web_ui"
@@ -40,6 +67,13 @@ def classify_route(path: str) -> str:
 
 
 def write_log(route_name: str) -> None:
+    """Append one JSONL record describing the current request.
+
+    The record carries the ``Log_Entry``, ``Session`` and ``Attacker`` fields
+    with the exact names mandated by AGENTS.md.  The legacy English keys are
+    kept alongside them so the existing Logstash pipeline keeps working
+    until Layer 4 is migrated to the canonical names.
+    """
     raw_body = request.get_data(as_text=True)[:4000]
     parsed_json = None
     if raw_body:
@@ -54,9 +88,26 @@ def write_log(route_name: str) -> None:
         or request.remote_addr
     )
 
+    now = datetime.now(timezone.utc).isoformat()
+
     record = {
+        # --- canonical data model fields (AGENTS.md) ---
+        "Log_ID": str(uuid.uuid4()),
+        "Zeitstempel": now,
+        "Angriffskategorie": classify_route(route_name),
+        "Payload": raw_body,
+        "Session_ID": str(uuid.uuid4()),
+        "Startzeit": now,
+        "Endzeit": now,
+        "Protokoll": "http",
+        "Port": 8123,
+        "IP-Adresse": client_ip,
+        "Zeitstempel_erster_Kontakt": now,
+        "Datum": now,
+        "bekannt": False,
+        # --- legacy keys, consumed by the current Logstash pipeline ---
         "event_id": str(uuid.uuid4()),
-        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "timestamp": now,
         "service": "smart-home",
         "service_name": "home-assistant-mock",
         "protocol": "http",
@@ -73,13 +124,35 @@ def write_log(route_name: str) -> None:
         "body_raw": raw_body,
         "body_json": parsed_json,
     }
-    with open("/logs/mock-ha/requests.jsonl", "a", encoding="utf-8") as handle:
+    log_dir = os.environ.get("HONEYPOT_LOG_DIR", "/logs/mock-ha")
+    os.makedirs(log_dir, exist_ok=True)
+    with open(os.path.join(log_dir, "requests.jsonl"), "a", encoding="utf-8") as handle:
         handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+
+@app.after_request
+def scrub_response_headers(response):
+    """Remove framework fingerprints from every response.
+
+    Werkzeug's development server adds ``Server: Werkzeug/x.y Python/...`` to
+    every response, which is a dead giveaway for a honeypot.  The header is
+    replaced with a plausible nginx banner and ``X-Powered-By`` (added by
+    some WSGI layers) is removed entirely.
+    """
+    response.headers["Server"] = SERVER_HEADER
+    response.headers.pop("X-Powered-By", None)
+    return response
 
 
 @app.route("/", defaults={"path": ""}, methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"])
 @app.route("/<path:path>", methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"])
 def handle_request(path: str):
+    """Serve the emulated Home Assistant API and log the interaction.
+
+    Every route returns a plausible answer so the honeypot does not fall
+    back to a generic 404, which would make the service look broken to a
+    scanner and reduce the chance of a follow-up attack.
+    """
     route_key = path or "/"
     write_log(route_key)
 
@@ -106,4 +179,4 @@ def handle_request(path: str):
 
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=8123)
+    app.run(host="0.0.0.0", port=8123, request_handler=ScrubbedRequestHandler)

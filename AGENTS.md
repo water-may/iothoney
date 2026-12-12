@@ -22,13 +22,9 @@
 - Testing: Every module must have unit tests in `tests/` runnable via `make test`.
 - Demo: `examples/simulate_attack.py` (`make demo`) must trigger scanner, SSH/ELF, and Smart-Home probes and print correlated ELK results.
 - Documentation: Add clear docstrings/comments to all key functions.
-```[cite: 4, 5, 6, 7, 13, 14]
 
----
 
-### 3. Your First Prompt to Hermes
-`cd` into your repo folder, run `hermes`, and paste this exact prompt to scaffold the project:
-
-> Read `AGENTS.md`. Create the directory structure (`layer1_perimeter`, `layer2_honeypots`, `layer3_quarantine`, `layer4_pipeline`, `examples`, `tests`, `docs`), a starter `Makefile` (`up`, `down`, `test`, `demo`), and a minimal `docker-compose.yml` skeleton for local bridge mode. Do not write the full service implementations yet—just the clean skeleton and README outline.
-
-Once Hermes generates that skeleton, tell me which layer you want to build first (Layer 1 Noise-Filter, Layer 2 Smart-Home/Cowrie, Layer 3 ELF Quarantine, or Layer 4 ELK) and I'll give you the exact prompt for it.
+## Agent Execution & Anti-Loop Rules
+- **Circuit Breaker:** If the same command, script, or URL fetch fails **2 times**, STOP immediately, explain the exact error, and ask me what to do. Never loop or guess GitHub URLs.
+- **Python Environment:** Always run Python and `pytest` via `conda run -n iothoney python ...` (or `conda run -n iothoney pytest`). Do not install packages into `(base)`.
+- **Self-Verification:** After finishing a phase, run `docker compose config -q`, `docker compose up -d --build`, `conda run -n iothoney pytest`, and the relevant `curl`/`ssh-keyscan` checks yourself. Report only verified results.

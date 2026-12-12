@@ -7,9 +7,11 @@ services:
       - "127.0.0.1:2222:2222"
       - "127.0.0.1:2223:2223"
     volumes:
-      - ./cowrie/etc:/cowrie/cowrie-git/etc
+      - ./layer2_honeypots/cowrie/etc/cowrie.cfg:/cowrie/cowrie-git/etc/cowrie.cfg:ro
       - ./logs/cowrie:/cowrie/cowrie-git/var/log/cowrie
       - ./quarantine:/quarantine
+    tmpfs:
+      - "/cowrie/cowrie-git/var/lib/cowrie:uid=999,gid=999"
     networks:
       - honeypot-net
 
@@ -21,6 +23,29 @@ services:
       - "127.0.0.1:8123:8123"
     volumes:
       - ./logs/mock-ha:/logs/mock-ha:z
+    networks:
+      - honeypot-net
+
+  mqtt-mock:
+    build: ./layer2_honeypots/smarthome/mqtt-mock
+    container_name: honeypot-mqtt
+    user: "${HONEYPOT_UID:-1000}:${HONEYPOT_GID:-1000}"
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1883:1883"
+    volumes:
+      - ./logs/mqtt:/logs/mqtt
+    networks:
+      - honeypot-net
+
+  dionaea:
+    image: dinotools/dionaea:latest
+    container_name: honeypot-dionaea
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:80"
+    volumes:
+      - ./logs/dionaea:/opt/dionaea/var/log/dionaea
     networks:
       - honeypot-net
 
