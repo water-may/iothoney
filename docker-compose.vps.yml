@@ -1,0 +1,36 @@
+# VPS-only override. Configure HONEYPOT_MACVLAN_PARENT/SUBNET/GATEWAY for
+# the provider's LAN before deployment; the 192.0.2.0/24 defaults are reserved
+# documentation values and are not routable deployment settings.
+services:
+  perimeter-nginx:
+    ports: !override
+      - "80:80"
+
+  cowrie:
+    ports: !override
+      - "22:2222"
+      - "23:2223"
+
+  mock-ha:
+    ports: !override
+      - "8123:8123"
+
+  mqtt-mock:
+    ports: !override
+      - "1883:1883"
+
+  # Port 80 is owned by Nginx; the proxy routes /_dionaea/ internally.
+  dionaea:
+    ports: !override []
+    expose:
+      - "80"
+
+networks:
+  honeypot-net:
+    driver: macvlan
+    driver_opts:
+      parent: ${HONEYPOT_MACVLAN_PARENT:-eth0}
+    ipam:
+      config:
+        - subnet: ${HONEYPOT_MACVLAN_SUBNET:-192.0.2.0/24}
+          gateway: ${HONEYPOT_MACVLAN_GATEWAY:-192.0.2.1}
