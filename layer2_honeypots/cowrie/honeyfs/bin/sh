@@ -1,0 +1,3 @@
+#!/bin/busybox sh
+# Minimal virtual shell placeholder for the Cowrie filesystem.
+# This is text in the emulated filesystem; it is never executed by the host.

@@ -1,0 +1,20 @@
+# Cowrie credential database (honeypot.etc_path/userdb.txt).
+#
+# Format: user:unused:password
+# '*' matches any value, so every listed account accepts every password.
+# The point is to let an attacker into the emulated shell quickly, where the
+# interesting commands (wget/curl/tftp) are executed.
+#
+# These accounts exist only inside the honeypot; they grant access to nothing
+# outside of it.
+root:x:*
+admin:x:*
+user:x:*
+guest:x:*
+support:x:*
+default:x:*
+service:x:*
+daemon:x:*
+ubnt:x:*
+pi:x:*
+mother:x:*

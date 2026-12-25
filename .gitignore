@@ -218,3 +218,19 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Honeypot runtime data (never commit)
+logs/
+pcaps/
+quarantine/
+cowrie/var/
+dionaea/var/
+*.pcap
+*.pcapng
+*.cap
+
+# Docker/ELK local state
+data/
+es-data/
+.docker/
+

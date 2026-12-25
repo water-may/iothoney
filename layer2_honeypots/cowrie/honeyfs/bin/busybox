@@ -1,0 +1,6 @@
+BusyBox v1.35.0 (Ubuntu 1:1.35.0-4ubuntu3) multi-call binary.
+Usage: busybox [function [arguments]...]
+   or: busybox --list
+
+Currently defined functions:
+  ash cat echo ls mkdir mv pwd rm sh sleep uname wget
