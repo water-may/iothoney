@@ -51,7 +51,11 @@ DEVICE_TOPICS: list[tuple[str, str]] = [
     ("homeassistant/sensor/humidity_living_room/state", '{"value": 47, "unit": "%"}'),
     ("homeassistant/light/living_room/state", '{"state": "on", "brightness": 210}'),
     ("homeassistant/lock/front_door/state", '{"state": "locked"}'),
-    ("homeassistant/sensor/power_meter/state", '{"value": 231.4, "unit": "W"}'),
+    ("homeassistant/sensor/power_consumption/state", '{"value": 231.4, "unit": "W"}'),
+    ("homeassistant/binary_sensor/motion_hallway/state", '{"state": "off"}'),
+    ("homeassistant/camera/living_room/state", '{"state": "idle"}'),
+    ("homeassistant/climate/thermostat/state", '{"mode": "heat", "temperature": 21.0}'),
+    ("homeassistant/alarm_control_panel/home_alarm/state", '{"state": "armed_away"}'),
     ("homeassistant/switch/irrigation/state", '{"state": "off"}'),
     ("smart_home/thermostat/attic/target", "21.5"),
 ]

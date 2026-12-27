@@ -97,10 +97,17 @@ services:
     build: ./layer2_honeypots/smarthome/home-assistant-mock
     container_name: honeypot-mock-ha
     restart: unless-stopped
+    environment:
+      # Device state changes are mirrored to the MQTT mock over the internal
+      # bridge network (best effort; failures never affect HTTP responses).
+      - HONEYPOT_MQTT_HOST=mqtt-mock
+      - HONEYPOT_MQTT_PORT=1883
     ports:
       - "127.0.0.1:8123:8123"
     volumes:
       - ./logs/mock-ha:/logs/mock-ha:z
+    depends_on:
+      - mqtt-mock
     networks:
       - honeypot-net
 
