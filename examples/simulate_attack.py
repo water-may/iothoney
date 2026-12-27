@@ -90,6 +90,9 @@ def http_get(url: str, headers: dict[str, str] | None = None, payload: bytes | N
     try:
         with urllib.request.urlopen(request, timeout=5) as response:
             return response.status, response.read().decode("utf-8", errors="replace")
+    except urllib.error.HTTPError as error:
+        body = error.read().decode("utf-8", errors="replace")
+        return error.code, body
     except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
         return 0, str(error)
 
@@ -149,16 +152,130 @@ def step_smarthome() -> None:
     """Probe the Home Assistant mock and publish to the MQTT broker."""
     banner("[3/5] Layer 2: Smart-home HTTP + MQTT probes")
 
-    for path in ("/", "/api/states", "/api/config"):
+    for path in ("/", "/auth/authorize", "/api/states", "/api/config"):
         status, body = http_get(f"{NGINX_URL}{path}", headers={"User-Agent": "curl/8.5.0"})
-        print(f"  GET  {path:<12} -> HTTP {status or 'unreachable'} ({len(body)} bytes)")
+        print(f"  GET  {path:<16} -> HTTP {status or 'unreachable'} ({len(body)} bytes)")
 
+    # --- Home Assistant login flow: wrong password (harvested), then decoy login ---
+    json_headers = {"Content-Type": "application/json", "User-Agent": "python-requests/2.32"}
+    status, body = http_get(
+        f"{HA_DIRECT_URL}/auth/login_flow",
+        headers=json_headers,
+        payload=json.dumps(
+            {
+                "client_id": "http://127.0.0.1:8123/",
+                "handler": ["homeassistant", None],
+                "redirect_uri": "http://127.0.0.1:8123/",
+            }
+        ).encode("utf-8"),
+    )
+    flow_id = ""
+    try:
+        flow_id = json.loads(body).get("flow_id", "")
+    except (ValueError, AttributeError):
+        pass
+    print(f"  POST /auth/login_flow -> HTTP {status or 'unreachable'} flow_id={flow_id or '-'}")
+
+    auth_code = ""
+    if flow_id:
+        status, body = http_get(
+            f"{HA_DIRECT_URL}/auth/login_flow/{flow_id}",
+            headers=json_headers,
+            payload=json.dumps(
+                {"client_id": "http://127.0.0.1:8123/", "username": "admin", "password": "hunter2"}
+            ).encode("utf-8"),
+        )
+        try:
+            errors = json.loads(body).get("errors", {})
+        except (ValueError, AttributeError):
+            errors = {}
+        print(
+            f"  POST /auth/login_flow/<id> (bad creds) -> HTTP {status or 'unreachable'} "
+            f"errors={errors or '-'} (credentials captured)"
+        )
+
+        status, body = http_get(
+            f"{HA_DIRECT_URL}/auth/login_flow",
+            headers=json_headers,
+            payload=json.dumps(
+                {
+                    "client_id": "http://127.0.0.1:8123/",
+                    "handler": ["homeassistant", None],
+                    "redirect_uri": "http://127.0.0.1:8123/",
+                }
+            ).encode("utf-8"),
+        )
+        try:
+            flow_id = json.loads(body).get("flow_id", "")
+        except (ValueError, AttributeError):
+            flow_id = ""
+        if flow_id:
+            status, body = http_get(
+                f"{HA_DIRECT_URL}/auth/login_flow/{flow_id}",
+                headers=json_headers,
+                payload=json.dumps(
+                    {
+                        "client_id": "http://127.0.0.1:8123/",
+                        "username": "admin",
+                        "password": "homeassistant",
+                    }
+                ).encode("utf-8"),
+            )
+            try:
+                auth_code = json.loads(body).get("result", "")
+            except (ValueError, AttributeError):
+                auth_code = ""
+            print(f"  POST /auth/login_flow/<id> (decoy login) -> HTTP {status or 'unreachable'}")
+
+    if auth_code:
+        status, body = http_get(
+            f"{HA_DIRECT_URL}/auth/token",
+            headers={"Content-Type": "application/x-www-form-urlencoded", "User-Agent": "python-requests/2.32"},
+            payload=(
+                f"grant_type=authorization_code&code={auth_code}"
+                "&client_id=http%3A%2F%2F127.0.0.1%3A8123%2F"
+            ).encode("utf-8"),
+        )
+        try:
+            token = json.loads(body).get("access_token", "")
+        except (ValueError, AttributeError):
+            token = ""
+        print(
+            f"  POST /auth/token (authorization_code) -> HTTP {status or 'unreachable'} "
+            f"token={'captured ' + token[:24] + '...' if token else 'none'}"
+        )
+
+    # --- stateful smart-home service calls ---
     status, _body = http_get(
         f"{HA_DIRECT_URL}/api/services/light/turn_on",
-        headers={"Content-Type": "application/json", "User-Agent": "python-requests/2.32"},
+        headers=json_headers,
         payload=b'{"entity_id": "light.living_room"}',
     )
     print(f"  POST /api/services/light/turn_on -> HTTP {status or 'unreachable'}")
+
+    status, body = http_get(
+        f"{HA_DIRECT_URL}/api/services/lock/unlock",
+        headers=json_headers,
+        payload=b'{"entity_id": "lock.front_door"}',
+    )
+    print(f"  POST /api/services/lock/unlock -> HTTP {status or 'unreachable'}")
+    status, body = http_get(f"{HA_DIRECT_URL}/api/states/lock.front_door", headers=json_headers)
+    try:
+        lock_state = json.loads(body).get("state", "?")
+    except (ValueError, AttributeError):
+        lock_state = "?"
+    print(f"  GET  /api/states/lock.front_door -> state={lock_state}")
+    status, _body = http_get(
+        f"{HA_DIRECT_URL}/api/services/lock/lock",
+        headers=json_headers,
+        payload=b'{"entity_id": "lock.front_door"}',
+    )
+    print(f"  POST /api/services/lock/lock -> HTTP {status or 'unreachable'}")
+
+    # --- exploit-probe traps ---
+    for path in ("/api/hassio/supervisor/info", "/api/error_log", "/hacsfiles/card.js"):
+        status, body = http_get(f"{HA_DIRECT_URL}{path}", headers={"User-Agent": "curl/8.5.0"})
+        print(f"  GET  {path:<28} -> HTTP {status or 'unreachable'} ({len(body)} bytes)")
 
     try:
         with socket.create_connection((MQTT_HOST, MQTT_PORT), timeout=5) as connection:
