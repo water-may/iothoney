@@ -274,7 +274,7 @@ python -m layer1_perimeter.noise_filter.noise_filter 71.6.135.131
   `/auth/login_flow` + `/auth/token` (decoy accounts `admin` /
   `homeassistant`), 7 stateful entities and `POST /api/services/...`, and mirrors
   state changes to the MQTT broker on `homeassistant/<domain>/<object_id>/state`.
-  The full `Angriffskategorie` catalog is in `docs/data-model.md`.
+  The full `attack_category` catalog is in `docs/data-model.md`.
 * **Logstash restarts:** sincedb offsets live on the `logstash-data` volume, so
   restarting Logstash does not re-ingest the whole log directory.
 * **Mapping:** the index template explicitly maps the canonical fields and

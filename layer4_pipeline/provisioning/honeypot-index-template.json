@@ -9,33 +9,33 @@
     "mappings": {
       "dynamic": true,
       "properties": {
-        "IP-Adresse": { "type": "ip" },
-        "Zeitstempel_erster_Kontakt": { "type": "date" },
-        "Datum": { "type": "date" },
-        "bekannt": { "type": "boolean" },
-        "Session_ID": { "type": "keyword" },
-        "Startzeit": { "type": "date" },
-        "Endzeit": { "type": "date" },
-        "Protokoll": { "type": "keyword" },
-        "Port": { "type": "integer" },
-        "Log_ID": { "type": "keyword" },
-        "Zeitstempel": { "type": "date" },
-        "Angriffskategorie": { "type": "keyword" },
-        "Payload": {
+        "source_ip": { "type": "ip" },
+        "first_contact_timestamp": { "type": "date" },
+        "date": { "type": "date" },
+        "known": { "type": "boolean" },
+        "session_id": { "type": "keyword" },
+        "start_time": { "type": "date" },
+        "end_time": { "type": "date" },
+        "protocol": { "type": "keyword" },
+        "port": { "type": "integer" },
+        "log_id": { "type": "keyword" },
+        "timestamp": { "type": "date" },
+        "attack_category": { "type": "keyword" },
+        "payload": {
           "type": "text",
           "fields": { "raw": { "type": "keyword", "ignore_above": 2048 } }
         },
-        "Anzahl_Container": { "type": "integer" },
-        "Logginglevel": { "type": "keyword" },
-        "aktive_Dienste": { "type": "keyword" },
-        "simulierter_Dienst": {
+        "container_count": { "type": "integer" },
+        "logging_level": { "type": "keyword" },
+        "active_services": { "type": "keyword" },
+        "simulated_service": {
           "type": "nested",
           "properties": {
-            "Service_ID": { "type": "keyword" },
-            "Kategorie": { "type": "keyword" },
-            "Exposed_Port": { "type": "integer" },
-            "Docker_Container_ID": { "type": "keyword" },
-            "Status": { "type": "keyword" }
+            "service_id": { "type": "keyword" },
+            "category": { "type": "keyword" },
+            "exposed_port": { "type": "integer" },
+            "docker_container_id": { "type": "keyword" },
+            "status": { "type": "keyword" }
           }
         },
         "source_type": { "type": "keyword" },

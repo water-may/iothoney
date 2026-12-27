@@ -62,12 +62,12 @@ def test_mqtt_packet_encodes_remaining_length():
     assert frame[3:] == b"x" * 130
 
 
-def test_es_query_targets_the_german_fields():
+def test_es_query_targets_the_canonical_fields():
     """The demo only asks Elasticsearch for documented model fields."""
     demo = load_demo_module()
 
-    assert "IP-Adresse" in demo.ES_QUERY["_source"]
-    assert "Session_ID" in demo.ES_QUERY["_source"]
-    assert "Angriffskategorie" in demo.ES_QUERY["_source"]
+    assert "source_ip" in demo.ES_QUERY["_source"]
+    assert "session_id" in demo.ES_QUERY["_source"]
+    assert "attack_category" in demo.ES_QUERY["_source"]
     assert demo.ES_QUERY["query"] == {"match_all": {}}
     assert json.dumps(demo.ES_QUERY)  # stays JSON-serializable

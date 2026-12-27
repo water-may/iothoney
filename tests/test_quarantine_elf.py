@@ -85,9 +85,9 @@ def test_store_payload_hashes_content_and_writes_canonical_jsonl(tmp_path):
     assert stored.read_bytes() == payload
     assert stored.suffix == ".elf"
     assert not (stored.stat().st_mode & 0o111)
-    assert record["IP-Adresse"] == "198.51.100.23"
-    assert logged["Session_ID"] == "session-1"
-    assert logged["Angriffskategorie"] == "download_capture"
+    assert record["source_ip"] == "198.51.100.23"
+    assert logged["session_id"] == "session-1"
+    assert logged["attack_category"] == "download_capture"
     assert logged["e_machine"] == 62
     assert logged["sha256"] == record["sha256"]
 
@@ -117,7 +117,7 @@ def test_watcher_uses_injected_downloader_and_ignores_other_events(tmp_path):
 
     assert len(records) == 1
     assert records[0]["tool"] == "wget"
-    assert records[0]["Session_ID"] == "cowrie-session"
+    assert records[0]["session_id"] == "cowrie-session"
 
 
 def test_private_fetch_destination_is_rejected_before_network_io():

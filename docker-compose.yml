@@ -146,7 +146,7 @@ services:
     ports:
       - "127.0.0.1:1883:1883"
     volumes:
-      - ./logs/mqtt:/logs/mqtt
+      - ./logs/mqtt:/logs/mqtt:z
     networks:
       - honeypot-net
 
@@ -157,7 +157,7 @@ services:
     ports:
       - "127.0.0.1:8080:80"
     volumes:
-      - ./logs/dionaea:/opt/dionaea/var/log/dionaea
+      - ./logs/dionaea:/opt/dionaea/var/log/dionaea:z
     networks:
       - honeypot-net
 

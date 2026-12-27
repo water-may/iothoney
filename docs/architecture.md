@@ -45,10 +45,10 @@ safe default for a research honeypot.
 | `cowrie/etc/` | Deployed operator config mounted read-only at `/cowrie/cowrie-git/etc:ro,z`: `cowrie.cfg` (scrubbed SSH/Telnet banners, BusyBox verification, JSON logging to `var/log/cowrie/cowrie.json`, downloads into `/quarantine/cowrie/downloads`) and `userdb.txt` (permissive catch-all shell accounts). Mounting the directory avoids the upstream image's `VOLUME /cowrie/cowrie-git/etc` shadowing single-file mounts. |
 | `cowrie/honeyfs/` | Deployed read-only at `/cowrie/cowrie-git/honeyfs:ro,z`. Canned filesystem shown to the attacker (`/etc/issue.net`, `/bin/sh`, `/bin/busybox`, `/usr/bin/dash`); the stack was verified to start cleanly with it mounted. |
 | `cowrie/entrypoint.py`, `cowrie/Dockerfile` | **Reference-only** helper image for operators who want to rebuild Cowrie with a custom entrypoint. The deployed stack uses the upstream `cowrie/cowrie:latest` image unchanged; `var/lib/cowrie` is `tmpfs` (uid/gid 999), so Cowrie mints fresh SSH host keys on every container start. |
-| `smarthome/home-assistant-mock/app.py` | Deployed Flask app emulating Home Assistant: login UI, `/auth/login_flow` + `/auth/token` flow with decoy accounts, 7 stateful entities, `/api/*` including `POST /api/services/<domain>/<service>`, exploit-probe traps, and best-effort MQTT state mirroring. Logs every request to `logs/mock-ha/requests.jsonl` with the German field names plus captured credentials; scrubs `Server`/`X-Powered-By`. |
+| `smarthome/home-assistant-mock/app.py` | Deployed Flask app emulating Home Assistant: login UI, `/auth/login_flow` + `/auth/token` flow with decoy accounts, 7 stateful entities, `/api/*` including `POST /api/services/<domain>/<service>`, exploit-probe traps, and best-effort MQTT state mirroring. Logs every request to `logs/mock-ha/requests.jsonl` with the canonical English snake_case fields plus captured credentials; scrubs `Server`/`X-Powered-By`. |
 | `smarthome/mqtt-mock/broker.py` | Deployed dependency-free MQTT 3.1.1 broker: CONNECT/CONNACK, PUBLISH with QoS 0/1, SUBSCRIBE/SUBACK, UNSUBSCRIBE, PING, DISCONNECT. Logs connections, subscriptions and messages to `logs/mqtt/mqtt.jsonl`; publishes dummy device state on a timer and receives mirrored Home Assistant state changes. |
 | `dionaea/app.py`, `dionaea/Dockerfile` | **Reference-only** payload-capture service assets. The deployed stack runs the upstream `dinotools/dionaea` image with logs mounted into `logs/dionaea/` (`dionaea.log`, `dionaea-errors.log`). |
-| `orchestrator/config.yaml` | The `Honeypot_Config` source of truth: `Anzahl_Container`, `Logginglevel`, `aktive_Dienste`, reset services, exposed ports, `simulierte_dienste`. |
+| `orchestrator/config.yaml` | The `Honeypot_Config` source of truth: `container_count`, `logging_level`, `active_services`, reset services, exposed ports, `simulated_services`. |
 | `orchestrator/config_loader.py` | Dependency-free YAML subset parser, validation and JSONL export of the entity to `logs/orchestrator/config.jsonl` (manual/CLI). |
 | `orchestrator/reset_loop.py` | Periodic `docker restart` of the configured services, logged as `orchestrator_reset` to `logs/orchestrator/reset.jsonl` (also writes the current config record there at start). Manual/opt-in, not a Compose service. |
 
@@ -62,7 +62,7 @@ safe default for a research honeypot.
   grants. Decoy accounts are `admin` (`admin`, `homeassistant`, `password`,
   `12345`) and `homeassistant` (`homeassistant`); any wrong password returns
   `errors.base = invalid_auth`. Credentials, codes and refresh tokens are
-  captured in `credentials` and `Payload`.
+  captured in `credentials` and `payload`.
 * **Entities (7):** `lock.front_door`, `alarm_control_panel.home_alarm`,
   `camera.living_room`, `climate.thermostat`, `light.living_room`,
   `sensor.power_consumption`, `binary_sensor.motion_hallway`.
@@ -72,7 +72,7 @@ safe default for a research honeypot.
   the updated state objects. Unknown entities return 400 `invalid_format`.
 * **Exploit traps:** `/api/hassio*`, `/api/hassio_ingress/*`, `/api/error_log`,
   `/local/*`, `/hacsfiles/*` and traversal probes return realistic decoy
-  responses and get dedicated `Angriffskategorie` values.
+  responses and get dedicated `attack_category` values.
 * **MQTT mirroring:** each successful state change publishes
   `homeassistant/<domain>/<object_id>/state` to
   `HONEYPOT_MQTT_HOST:HONEYPOT_MQTT_PORT` with a 0.5 s best-effort timeout;
@@ -107,7 +107,7 @@ kept separable:
    content-addressed under the quarantine directory as `<sha256>.elf` or
    `<sha256>.bin` with mode 0600, computes SHA-256, parses ELF
    class/endianness/`e_machine`, and appends one JSONL record carrying both the
-   canonical German fields and the ELF specifics to
+   canonical English fields and the ELF specifics to
    `logs/quarantine/events.jsonl`.
 
 `CowrieLogWatcher` tails `/logs/cowrie/cowrie.json` with a persisted
@@ -121,7 +121,7 @@ decoupled from the honeypot, so a crash of the watcher cannot take down Cowrie.
 
 | File | Responsibility |
 |------|----------------|
-| `logstash/pipeline/honeypot.conf` | Six file inputs: cowrie (`/logs/cowrie/cowrie.json*`), mock-ha (`/logs/mock-ha/requests.jsonl`), mqtt (`/logs/mqtt/mqtt.jsonl`), dionaea (`/logs/dionaea/dionaea.log*`), quarantine (`/logs/quarantine/events.jsonl`), orchestrator (`/logs/orchestrator/*.jsonl`, covering both `config.jsonl` and `reset.jsonl`). Normalizes to the German entity fields, maps timestamps, defaults `bekannt`, serializes structured payloads, and writes `honeypot-%{source_type}-%{+YYYY.MM.dd}`. |
+| `logstash/pipeline/honeypot.conf` | Six file inputs: cowrie (`/logs/cowrie/cowrie.json*`), mock-ha (`/logs/mock-ha/requests.jsonl`), mqtt (`/logs/mqtt/mqtt.jsonl`), dionaea (`/logs/dionaea/dionaea.log*`), quarantine (`/logs/quarantine/events.jsonl`), orchestrator (`/logs/orchestrator/*.jsonl`, covering both `config.jsonl` and `reset.jsonl`). Normalizes to the canonical English entity fields, maps timestamps, defaults `known`, serializes structured payloads, and writes `honeypot-%{source_type}-%{+YYYY.MM.dd}`. |
 | `provisioning/honeypot-index-template.json` | `honeypot-*` index template with explicit types for every canonical entity field. `dynamic: true`: unmapped string fields get Elasticsearch's default dynamic mapping (`text` with a `.keyword` subfield), as documented in `docs/data-model.md`. |
 | `provisioning/honeypot-data-view.json` | Kibana data view definition (`honeypot-*`, time field `@timestamp`). |
 | `provisioning/provision-elk.sh` | Idempotent one-shot installer: waits for Elasticsearch and Kibana, installs the template, creates the data view if missing. |

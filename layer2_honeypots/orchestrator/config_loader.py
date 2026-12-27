@@ -3,9 +3,9 @@
 Reads ``config.yaml``, validates it and exposes the ``Honeypot_Config``
 entity with the exact field names required by AGENTS.md:
 
-*   ``Anzahl_Container``
-*   ``Logginglevel``
-*   ``aktive_Dienste``
+*   ``container_count``
+*   ``logging_level``
+*   ``active_services``
 
 The loader is deliberately dependency-free (no PyYAML) so it can run inside
 the distroless-ish honeypot images and in the CI unit tests without extra
@@ -27,12 +27,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-#: Valid values for the ``Logginglevel`` field of the Honeypot_Config entity.
+#: Valid values for the ``logging_level`` field of the Honeypot_Config entity.
 VALID_LOGGING_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
 
 #: Field names of the Honeypot_Config entity, in the order AGENTS.md lists
 #: them.  They are used verbatim as JSON keys.
-CONFIG_FIELDS = ("Anzahl_Container", "Logginglevel", "aktive_Dienste")
+CONFIG_FIELDS = ("container_count", "logging_level", "active_services")
 
 
 class ConfigError(ValueError):
@@ -43,29 +43,29 @@ class ConfigError(ValueError):
 class HoneypotConfig:
     """The ``Honeypot_Config`` entity plus the operational extras.
 
-    The three fields named in AGENTS.md (``Anzahl_Container``,
-    ``Logginglevel``, ``aktive_Dienste``) are the canonical ones; the
+    The three fields named in AGENTS.md (``container_count``,
+    ``logging_level``, ``active_services``) are the canonical ones; the
     remaining attributes drive the reset loop and the ELK output.
     """
 
-    Anzahl_Container: int
-    Logginglevel: str
-    aktive_Dienste: list[str]
-    reset_dienste: list[str] = field(default_factory=list)
+    container_count: int
+    logging_level: str
+    active_services: list[str]
+    reset_services: list[str] = field(default_factory=list)
     reset_interval: int = 900
     exposed_ports: list[int] = field(default_factory=list)
-    simulierte_dienste: list[dict[str, Any]] = field(default_factory=list)
+    simulated_services: list[dict[str, Any]] = field(default_factory=list)
 
     def to_entity(self) -> dict[str, Any]:
         """Return the entity as a plain dict using the canonical field names."""
         entity: dict[str, Any] = {
-            "Anzahl_Container": self.Anzahl_Container,
-            "Logginglevel": self.Logginglevel,
-            "aktive_Dienste": list(self.aktive_Dienste),
-            "reset_dienste": list(self.reset_dienste),
+            "container_count": self.container_count,
+            "logging_level": self.logging_level,
+            "active_services": list(self.active_services),
+            "reset_services": list(self.reset_services),
             "reset_interval": self.reset_interval,
             "exposed_ports": list(self.exposed_ports),
-            "simulierte_dienste": list(self.simulierte_dienste),
+            "simulated_services": list(self.simulated_services),
         }
         return entity
 
@@ -76,16 +76,16 @@ class HoneypotConfig:
         match the number of active services, when the logging level is
         unknown, or when the reset interval is not positive.
         """
-        if self.Anzahl_Container < 0:
-            raise ConfigError("Anzahl_Container must not be negative")
-        if self.Logginglevel not in VALID_LOGGING_LEVELS:
+        if self.container_count < 0:
+            raise ConfigError("container_count must not be negative")
+        if self.logging_level not in VALID_LOGGING_LEVELS:
             raise ConfigError(
-                f"Logginglevel must be one of {VALID_LOGGING_LEVELS}, got {self.Logginglevel!r}"
+                f"logging_level must be one of {VALID_LOGGING_LEVELS}, got {self.logging_level!r}"
             )
-        if len(self.aktive_Dienste) != self.Anzahl_Container:
+        if len(self.active_services) != self.container_count:
             raise ConfigError(
-                f"Anzahl_Container ({self.Anzahl_Container}) does not match "
-                f"the number of aktive_Dienste ({len(self.aktive_Dienste)})"
+                f"container_count ({self.container_count}) does not match "
+                f"the number of active_services ({len(self.active_services)})"
             )
         if self.reset_interval <= 0:
             raise ConfigError("reset_interval must be a positive number of seconds")
@@ -200,22 +200,22 @@ def load_config(path: str | Path) -> HoneypotConfig:
         if field_name not in raw:
             raise ConfigError(f"missing required field: {field_name}")
 
-    services = raw["aktive_Dienste"]
+    services = raw["active_services"]
     if not isinstance(services, list) or not services:
-        raise ConfigError("aktive_Dienste must be a non-empty list")
+        raise ConfigError("active_services must be a non-empty list")
 
-    container_count = raw["Anzahl_Container"]
+    container_count = raw["container_count"]
     if not isinstance(container_count, int):
-        raise ConfigError("Anzahl_Container must be an integer")
+        raise ConfigError("container_count must be an integer")
 
     config = HoneypotConfig(
-        Anzahl_Container=container_count,
-        Logginglevel=str(raw["Logginglevel"]),
-        aktive_Dienste=[str(service) for service in services],
-        reset_dienste=[str(name) for name in raw.get("reset_dienste", [])],
+        container_count=container_count,
+        logging_level=str(raw["logging_level"]),
+        active_services=[str(service) for service in services],
+        reset_services=[str(name) for name in raw.get("reset_services", [])],
         reset_interval=int(raw.get("reset_interval", 900)),
         exposed_ports=[int(port) for port in raw.get("exposed_ports", [])],
-        simulierte_dienste=list(raw.get("simulierte_dienste", [])),
+        simulated_services=list(raw.get("simulated_services", [])),
     )
     config.validate()
     return config
@@ -232,7 +232,7 @@ def write_config_log(config: HoneypotConfig, log_path: str | Path) -> None:
     path = Path(log_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     record = config.to_entity()
-    record["Zeitstempel"] = datetime.now(timezone.utc).isoformat()
+    record["timestamp"] = datetime.now(timezone.utc).isoformat()
     with path.open("a", encoding="utf-8") as handle:
         handle.write(json.dumps(record, ensure_ascii=False) + "\n")
 

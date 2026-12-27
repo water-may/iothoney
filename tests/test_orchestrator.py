@@ -18,22 +18,22 @@ from layer2_honeypots.orchestrator import config_loader, reset_loop
 CONFIG_YAML = Path(__file__).resolve().parents[1] / "layer2_honeypots" / "orchestrator" / "config.yaml"
 
 VALID_YAML = """
-Anzahl_Container: 2
-Logginglevel: INFO
-aktive_Dienste:
+container_count: 2
+logging_level: INFO
+active_services:
   - honeypot-cowrie
   - honeypot-mock-ha
 reset_interval: 60
-reset_dienste:
+reset_services:
   - honeypot-cowrie
 exposed_ports:
   - 22
   - 8123
-simulierte_dienste:
-  - Service_ID: ssh-telnet
-    Kategorie: shell_honeypot
-    Exposed_Port: 22
-    Status: aktiv
+simulated_services:
+  - service_id: ssh-telnet
+    category: shell_honeypot
+    exposed_port: 22
+    status: active
 """
 
 
@@ -49,14 +49,14 @@ def test_repository_config_exposes_the_canonical_entity():
     config = config_loader.load_config(CONFIG_YAML)
     entity = config.to_entity()
 
-    assert entity["Anzahl_Container"] == len(entity["aktive_Dienste"])
-    assert entity["Logginglevel"] in config_loader.VALID_LOGGING_LEVELS
+    assert entity["container_count"] == len(entity["active_services"])
+    assert entity["logging_level"] in config_loader.VALID_LOGGING_LEVELS
     assert {"honeypot-cowrie", "honeypot-mock-ha", "honeypot-mqtt", "honeypot-dionaea"} <= set(
-        entity["aktive_Dienste"]
+        entity["active_services"]
     )
-    assert entity["simulierte_dienste"], "the shipped config must describe simulated services"
-    service = entity["simulierte_dienste"][0]
-    assert {"Service_ID", "Kategorie", "Exposed_Port", "Status"} <= set(service)
+    assert entity["simulated_services"], "the shipped config must describe simulated services"
+    service = entity["simulated_services"][0]
+    assert {"service_id", "category", "exposed_port", "status"} <= set(service)
 
 
 def test_parse_yaml_handles_scalars_lists_and_mappings():
@@ -91,13 +91,13 @@ def test_parse_yaml_rejects_unparseable_input():
 
 
 def test_load_config_validates_container_count(tmp_path):
-    """Anzahl_Container must match the number of aktive_Dienste."""
+    """container_count must match the number of active_services."""
     path = write_config(
         tmp_path,
         """
-Anzahl_Container: 5
-Logginglevel: INFO
-aktive_Dienste:
+container_count: 5
+logging_level: INFO
+active_services:
   - only-one
 """,
     )
@@ -108,17 +108,17 @@ aktive_Dienste:
 
 def test_load_config_rejects_unknown_logginglevel(tmp_path):
     """Only the five standard logging levels are accepted."""
-    path = write_config(tmp_path, VALID_YAML.replace("Logginglevel: INFO", "Logginglevel: CHATTY"))
+    path = write_config(tmp_path, VALID_YAML.replace("logging_level: INFO", "logging_level: CHATTY"))
 
-    with pytest.raises(config_loader.ConfigError, match="Logginglevel must be one of"):
+    with pytest.raises(config_loader.ConfigError, match="logging_level must be one of"):
         config_loader.load_config(path)
 
 
 def test_load_config_requires_the_canonical_fields(tmp_path):
-    """A config without the German entity fields is rejected."""
-    path = write_config(tmp_path, "Anzahl_Container: 1\nLogginglevel: INFO\n")
+    """A config without the canonical entity fields is rejected."""
+    path = write_config(tmp_path, "container_count: 1\nlogging_level: INFO\n")
 
-    with pytest.raises(config_loader.ConfigError, match="missing required field: aktive_Dienste"):
+    with pytest.raises(config_loader.ConfigError, match="missing required field: active_services"):
         config_loader.load_config(path)
 
 
@@ -137,7 +137,7 @@ def test_validate_rejects_non_positive_reset_interval(tmp_path):
 
 
 def test_write_config_log_appends_entity_with_timestamp(tmp_path):
-    """The orchestrator log carries the entity plus a Zeitstempel."""
+    """The orchestrator log carries the entity plus a timestamp."""
     config = config_loader.load_config(write_config(tmp_path, VALID_YAML))
     log_path = tmp_path / "logs" / "config.jsonl"
 
@@ -146,8 +146,8 @@ def test_write_config_log_appends_entity_with_timestamp(tmp_path):
 
     records = [json.loads(line) for line in log_path.read_text(encoding="utf-8").splitlines()]
     assert len(records) == 2
-    assert records[0]["Anzahl_Container"] == 2
-    assert "Zeitstempel" in records[0]
+    assert records[0]["container_count"] == 2
+    assert "timestamp" in records[0]
 
 
 def test_restart_container_reports_success(monkeypatch):
@@ -200,8 +200,8 @@ def test_reset_once_logs_every_attempt(tmp_path, monkeypatch):
 
     results = reset_loop.reset_once(config, log_path)
 
-    assert len(results) == len(config.reset_dienste)
-    assert results[0]["Angriffskategorie"] == "orchestrator_reset"
-    assert results[0]["Ergebnis"] == "erfolgreich"
+    assert len(results) == len(config.reset_services)
+    assert results[0]["attack_category"] == "orchestrator_reset"
+    assert results[0]["result"] == "success"
     logged = [json.loads(line) for line in log_path.read_text(encoding="utf-8").splitlines()]
     assert len(logged) == len(results)

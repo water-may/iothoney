@@ -44,7 +44,7 @@ def utc_now() -> str:
 def classify_request(method: str, path: str) -> str:
     """Classify an HTTP request into a coarse attack category.
 
-    The category is stored in ``Angriffskategorie``.  Well-known exploit
+    The category is stored in ``attack_category``.  Well-known exploit
     paths (CGI, UPnP, ThinkPHP, Shellshock) get their own category because
     they are what automated scanners probe for.
     """
@@ -111,19 +111,19 @@ class DionaeaHandler(BaseHTTPRequestHandler):
             stored_path = str(target)
 
         record = {
-            "Log_ID": str(uuid.uuid4()),
-            "Zeitstempel": now,
-            "Angriffskategorie": classify_request(method, self.path),
-            "Payload": body[:4000].decode("utf-8", errors="replace"),
-            "Session_ID": str(uuid.uuid4()),
-            "Startzeit": now,
-            "Endzeit": now,
-            "Protokoll": "http",
-            "Port": 80,
-            "IP-Adresse": peer,
-            "Zeitstempel_erster_Kontakt": now,
-            "Datum": now,
-            "bekannt": False,
+            "log_id": str(uuid.uuid4()),
+            "timestamp": now,
+            "attack_category": classify_request(method, self.path),
+            "payload": body[:4000].decode("utf-8", errors="replace"),
+            "session_id": str(uuid.uuid4()),
+            "start_time": now,
+            "end_time": now,
+            "protocol": "http",
+            "port": 80,
+            "source_ip": peer,
+            "first_contact_timestamp": now,
+            "date": now,
+            "known": False,
             "service": "dionaea",
             "service_name": "dionaea-http-mock",
             "method": method,

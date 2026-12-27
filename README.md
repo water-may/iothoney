@@ -3,7 +3,7 @@
 A four-layer honeypot that emulates a small smart-home installation (Home
 Assistant with a decoy login flow and stateful devices, MQTT, SSH/Telnet, HTTP),
 filters scanner noise, quarantines dropped ELF binaries, stores raw PCAPs, and
-ships every interaction into Elasticsearch and Kibana using a fixed German data
+ships every interaction into Elasticsearch and Kibana using a fixed English snake_case data
 model.
 
 Built for the TU Berlin "JS6" project. Every layer can be reasoned about on its
@@ -67,7 +67,7 @@ Home Assistant installation behind Nginx:
   `POST /auth/token` exchanges the resulting code (or a refresh token) for a
   JWT-shaped access token and refresh token. Wrong credentials return
   `errors.base = invalid_auth`; submitted usernames, passwords, codes and
-  refresh tokens are captured in the request log (`credentials` and `Payload`).
+  refresh tokens are captured in the request log (`credentials` and `payload`).
 * **Decoy accounts:** `admin` with `admin`, `homeassistant`, `password` or
   `12345`; `homeassistant` with `homeassistant`. They grant only access to the
   emulated shell-less UI/API surface.
@@ -82,14 +82,14 @@ Home Assistant installation behind Nginx:
   mutate the entity state and return the updated state objects.
 * **Exploit-probe traps:** `/api/hassio*`, `/api/hassio_ingress/*`,
   `/api/error_log`, `/local/*`, `/hacsfiles/*` and path-traversal probes each
-  get a realistic response and their own `Angriffskategorie`.
+  get a realistic response and their own `attack_category`.
 * **MQTT mirroring:** successful service calls publish the new state to the
   MQTT mock at `homeassistant/<domain>/<object_id>/state` (best effort; the
   HTTP response never depends on the broker).
 * **Header scrubbing:** `Server` is rewritten to a plausible nginx banner
   (`HONEYPOT_SERVER_HEADER` overrides it) and `X-Powered-By` is removed.
 
-The full `Angriffskategorie` catalog and mapping details are in
+The full `attack_category` catalog and mapping details are in
 `docs/data-model.md`.
 
 ## What a run produces
@@ -97,7 +97,7 @@ The full `Angriffskategorie` catalog and mapping details are in
 | Artifact | Location | Format |
 |----------|----------|--------|
 | Cowrie SSH/Telnet events | `logs/cowrie/cowrie.json*` (JSON events, daily rotation) and `logs/cowrie/audit.log` | JSON lines / text |
-| Home Assistant web requests | `logs/mock-ha/requests.jsonl` | JSONL, canonical German fields plus legacy keys and captured credentials |
+| Home Assistant web requests | `logs/mock-ha/requests.jsonl` | JSONL, canonical English snake_case fields plus request details and captured credentials |
 | MQTT events | `logs/mqtt/mqtt.jsonl` | JSONL |
 | Dionaea events | `logs/dionaea/dionaea.log`, `logs/dionaea/dionaea-errors.log` | text, normalized by Logstash |
 | Quarantine metadata | `logs/quarantine/events.jsonl` (+ tail state `logs/quarantine/cowrie.offset.json`) | JSONL with `sha256`, `e_machine`, `architecture`, `is_elf` |
@@ -131,7 +131,7 @@ is committed.
 │   └── orchestrator/             # Honeypot_Config loader + reset loop (manual/opt-in)
 ├── layer3_quarantine/quarantine_elf.py  # log watcher, fetcher, ELF parser (deployed)
 ├── layer4_pipeline/
-│   ├── logstash/pipeline/honeypot.conf  # inputs + German-field normalization
+│   ├── logstash/pipeline/honeypot.conf  # inputs + canonical field normalization
 │   └── provisioning/             # index template, data view, installer script
 ├── tests/                        # pytest suite (make test, 71 tests)
 └── docs/                         # architecture, tech choices, data model, VPS guide
@@ -160,7 +160,7 @@ The complete tables (including script-only variables) are in
 
 * `docs/architecture.md` - file-by-file breakdown and layer isolation rules
 * `docs/tech-choices.md` - why each technology and workaround was chosen
-* `docs/data-model.md` - the five entities, mappings, log filenames, full `Angriffskategorie` catalog and examples
+* `docs/data-model.md` - the five entities, mappings, log filenames, full `attack_category` catalog and examples
 * `docs/vps-deployment.md` - VPS deployment: macvlan, egress blocking, noexec, environment variables
 
 ## Safety notes

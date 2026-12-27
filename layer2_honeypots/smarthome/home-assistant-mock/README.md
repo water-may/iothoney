@@ -14,7 +14,7 @@ locally, public `8123` on the VPS) behind the Layer 1 Nginx proxy on port 80.
   Wrong credentials return `errors.base = invalid_auth`. Decoy accounts:
   `admin` (`admin`, `homeassistant`, `password`, `12345`) and `homeassistant`
   (`homeassistant`). Submitted usernames, passwords, codes and refresh tokens
-  are captured in the JSONL log (`credentials` and `Payload`).
+  are captured in the JSONL log (`credentials` and `payload`).
 * **Seven stateful entities:**
   * `lock.front_door` (`locked`, `lock`/`unlock`)
   * `alarm_control_panel.home_alarm` (`armed_away`, `alarm_arm_away`/`armed_home`/`disarmed`)
@@ -30,7 +30,7 @@ locally, public `8123` on the VPS) behind the Layer 1 Nginx proxy on port 80.
   services. Service calls mutate state and return the updated state objects.
 * **Exploit traps:** `/api/hassio*`, `/api/hassio_ingress/*`,
   `/api/error_log`, `/local/*`, `/hacsfiles/*` and path-traversal probes return
-  realistic decoy responses tagged with dedicated `Angriffskategorie` values.
+  realistic decoy responses tagged with dedicated `attack_category` values.
 * **MQTT mirroring:** successful state changes are published best-effort to
   `homeassistant/<domain>/<object_id>/state` on the MQTT mock broker
   (`HONEYPOT_MQTT_HOST`/`HONEYPOT_MQTT_PORT`, 0.5 s timeout). Broker errors
@@ -49,11 +49,11 @@ locally, public `8123` on the VPS) behind the Layer 1 Nginx proxy on port 80.
 | `HONEYPOT_SERVER_HEADER` | `nginx/1.18.0 (Ubuntu)` | Decoy `Server` header |
 | `HONEYPOT_JWT_SECRET` | `honeypot-decoy-signing-key` | Decoy JWT signing key |
 
-Every request is appended to `requests.jsonl` with the canonical German fields
-(`Log_ID`, `Zeitstempel`, `Angriffskategorie`, `Payload`, `Session_ID`,
-`Startzeit`, `Endzeit`, `Protokoll`, `Port`, `IP-Adresse`,
-`Zeitstempel_erster_Kontakt`, `Datum`, `bekannt`) plus legacy request details.
-The first `X-Forwarded-For` entry is recorded as `IP-Adresse`. Full category
+Every request is appended to `requests.jsonl` with the canonical English snake_case fields
+(`log_id`, `timestamp`, `attack_category`, `payload`, `session_id`,
+`start_time`, `end_time`, `protocol`, `port`, `source_ip`,
+`first_contact_timestamp`, `date`, `known`) plus request details.
+The first `X-Forwarded-For` entry is recorded as `source_ip`. Full category
 catalog: `docs/data-model.md`.
 
 ## Build and test

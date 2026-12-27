@@ -2,17 +2,17 @@
 # Honeypot configuration (Honeypot_Config entity).
 #
 # The field names below are the canonical ones from AGENTS.md:
-#   Anzahl_Container, Logginglevel, aktive_Dienste
+#   container_count, logging_level, active_services
 #
 # The orchestrator reads this file, validates it and writes a normalised
 # copy to logs/orchestrator/config.jsonl for the ELK pipeline.
 #
 
-Anzahl_Container: 4
+container_count: 4
 
-Logginglevel: INFO
+logging_level: INFO
 
-aktive_Dienste:
+active_services:
   - honeypot-cowrie
   - honeypot-mock-ha
   - honeypot-mqtt
@@ -21,7 +21,7 @@ aktive_Dienste:
 # Services that the orchestrator periodically resets.  Resetting a honeypot
 # container wipes its runtime state (sessions, downloads, TTY logs) without
 # touching the shared log volumes on the host.
-reset_dienste:
+reset_services:
   - honeypot-cowrie
   - honeypot-mock-ha
   - honeypot-mqtt
@@ -39,25 +39,25 @@ exposed_ports:
   - 1883
   - 8123
 
-# Container names of the simulated services (simulierter_Dienst entity).
-simulierte_dienste:
-  - Service_ID: smarthome-home-assistant
-    Kategorie: smart_home
-    Exposed_Port: 8123
-    Docker_Container_ID: ""
-    Status: aktiv
-  - Service_ID: smarthome-mqtt
-    Kategorie: smart_home
-    Exposed_Port: 1883
-    Docker_Container_ID: ""
-    Status: aktiv
-  - Service_ID: ssh-telnet
-    Kategorie: shell_honeypot
-    Exposed_Port: 22
-    Docker_Container_ID: ""
-    Status: aktiv
-  - Service_ID: http-payload-capture
-    Kategorie: payload_capture
-    Exposed_Port: 80
-    Docker_Container_ID: ""
-    Status: aktiv
+# Container names of the simulated services (simulated_service entity).
+simulated_services:
+  - service_id: smarthome-home-assistant
+    category: smart_home
+    exposed_port: 8123
+    docker_container_id: ""
+    status: active
+  - service_id: smarthome-mqtt
+    category: smart_home
+    exposed_port: 1883
+    docker_container_id: ""
+    status: active
+  - service_id: ssh-telnet
+    category: shell_honeypot
+    exposed_port: 22
+    docker_container_id: ""
+    status: active
+  - service_id: http-payload-capture
+    category: payload_capture
+    exposed_port: 80
+    docker_container_id: ""
+    status: active

@@ -2,7 +2,7 @@
 
 Long-running honeypot sessions accumulate state: half-finished downloads,
 stale TTY logs and leaked file handles.  This script restarts the containers
-listed under ``reset_dienste`` in the honeypot configuration every
+listed under ``reset_services`` in the honeypot configuration every
 ``reset_interval`` seconds, so each container starts from a clean slate
 while the log volumes on the host keep growing uninterrupted.
 
@@ -61,20 +61,20 @@ def restart_container(name: str, docker_binary: str = "docker", timeout: int = 6
 
 
 def reset_once(config: HoneypotConfig, log_path: Path, docker_binary: str = "docker") -> list[dict[str, object]]:
-    """Restart every service listed in ``reset_dienste`` once.
+    """Restart every service listed in ``reset_services`` once.
 
     Each attempt is written to the orchestrator's JSONL log so the ELK
     pipeline can show when a honeypot was recycled.
     """
     results: list[dict[str, object]] = []
-    for name in config.reset_dienste:
+    for name in config.reset_services:
         success, message = restart_container(name, docker_binary=docker_binary)
         record: dict[str, object] = {
-            "Zeitstempel": utc_now(),
-            "Angriffskategorie": "orchestrator_reset",
-            "Dienst": name,
-            "Ergebnis": "erfolgreich" if success else "fehlgeschlagen",
-            "Meldung": message,
+            "timestamp": utc_now(),
+            "attack_category": "orchestrator_reset",
+            "service": name,
+            "result": "success" if success else "failed",
+            "message": message,
         }
         results.append(record)
         log_path.parent.mkdir(parents=True, exist_ok=True)
@@ -86,7 +86,7 @@ def reset_once(config: HoneypotConfig, log_path: Path, docker_binary: str = "doc
 def run_loop(config: HoneypotConfig, log_path: Path, docker_binary: str = "docker") -> None:
     """Run the reset loop forever, sleeping between rounds."""
     print(
-        f"[orchestrator] resetting {config.reset_dienste} every {config.reset_interval}s",
+        f"[orchestrator] resetting {config.reset_services} every {config.reset_interval}s",
         flush=True,
     )
     while True:

@@ -9,8 +9,8 @@ The script plays the role of an attacker and of the analyst:
 3. probes the emulated Home Assistant UI/API through Nginx and publishes an
    MQTT message to the smart-home broker;
 4. drops a synthetic ELF sample through the real Layer 3 quarantine code path;
-5. queries Elasticsearch and prints the correlated documents using the German
-   5-entity field names from AGENTS.md.
+5. queries Elasticsearch and prints the correlated documents using the English
+   snake_case 5-entity field names from AGENTS.md.
 
 Every step is additive: nothing is deleted and no packet filter is bypassed.
 Run it with ``make demo`` after ``make up``.
@@ -55,13 +55,13 @@ ES_QUERY = {
     "size": 40,
     "sort": [{"@timestamp": {"order": "desc"}}],
     "_source": [
-        "IP-Adresse",
-        "Zeitstempel_erster_Kontakt",
-        "Session_ID",
-        "Angriffskategorie",
-        "Protokoll",
-        "Port",
-        "Payload",
+        "source_ip",
+        "first_contact_timestamp",
+        "session_id",
+        "attack_category",
+        "protocol",
+        "port",
+        "payload",
         "sha256",
         "e_machine",
         "architecture",
@@ -109,7 +109,7 @@ def step_scanner() -> None:
         )
 
     # The proxy appends to X-Forwarded-For; the mock records the first entry as
-    # IP-Adresse, which is what links all later documents to one Attacker.
+    # source_ip, which is what links all later documents to one Attacker.
     status, _body = http_get(f"{NGINX_URL}/", headers={"X-Forwarded-For": SHODAN_IP, "User-Agent": "Mozilla/5.0 zgrab/0.x"})
     print(f"  proxied probe with X-Forwarded-For={SHODAN_IP} -> HTTP {status or 'unreachable'}")
 
@@ -366,7 +366,7 @@ def wait_for_documents(attacker_ip: str, sha256: str, minimum: int = 4, timeout:
             time.sleep(3)
             continue
         hits = [hit["_source"] for hit in answer.get("hits", {}).get("hits", [])]
-        matching = [hit for hit in hits if hit.get("IP-Adresse") == attacker_ip]
+        matching = [hit for hit in hits if hit.get("source_ip") == attacker_ip]
         seen_sample = any(hit.get("sha256") == sha256 for hit in hits)
         if len(matching) >= minimum and seen_sample:
             return hits
@@ -382,24 +382,24 @@ def step_results(quarantine_record: dict) -> bool:
         print("  no documents found - is the stack up and Logstash finished ingesting?")
         return False
 
-    correlated = [hit for hit in hits if hit.get("IP-Adresse") == SHODAN_IP]
+    correlated = [hit for hit in hits if hit.get("source_ip") == SHODAN_IP]
     print(f"  Attacker {SHODAN_IP}: {len(correlated)} correlated document(s) of {len(hits)} returned")
     print("")
-    header = f"  {'source':<14} {'Angriffskategorie':<20} {'Protokoll':<8} {'Port':<6} Session_ID"
+    header = f"  {'source':<14} {'attack_category':<20} {'protocol':<8} {'Port':<6} session_id"
     print(header)
     print("  " + "-" * (len(header) - 2))
     for hit in correlated:
         print(
             f"  {str(hit.get('source_type', '-')):<14} "
-            f"{str(hit.get('Angriffskategorie', '-')):<20} "
-            f"{str(hit.get('Protokoll', '-')):<8} "
+            f"{str(hit.get('attack_category', '-')):<20} "
+            f"{str(hit.get('protocol', '-')):<8} "
             f"{str(hit.get('Port', '-')):<6} "
-            f"{hit.get('Session_ID', '-')}"
+            f"{hit.get('session_id', '-')}"
         )
 
-    first_contact = next((hit.get("Zeitstempel_erster_Kontakt") for hit in correlated if hit.get("Zeitstempel_erster_Kontakt")), "-")
+    first_contact = next((hit.get("first_contact_timestamp") for hit in correlated if hit.get("first_contact_timestamp")), "-")
     print("")
-    print(f"  Zeitstempel_erster_Kontakt: {first_contact}")
+    print(f"  first_contact_timestamp: {first_contact}")
 
     # The MQTT and Cowrie interactions arrive from loopback rather than the
     # spoofed scanner address, so report the whole window as a histogram.
@@ -410,9 +410,9 @@ def step_results(quarantine_record: dict) -> bool:
     histogram = "  ".join(f"{name}={count}" for name, count in sorted(counts.items()))
     print(f"  documents in window by source: {histogram}")
 
-    payloads = [hit for hit in correlated if hit.get("Payload")]
+    payloads = [hit for hit in correlated if hit.get("payload")]
     if payloads:
-        print("  sample Payload            :", str(payloads[0]["Payload"])[:120].replace("\n", " "))
+        print("  sample payload            :", str(payloads[0]["payload"])[:120].replace("\n", " "))
 
     quarantine_hits = [hit for hit in hits if hit.get("sha256") == quarantine_record["sha256"]]
     if quarantine_hits:

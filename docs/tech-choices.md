@@ -85,8 +85,8 @@ DISCONNECT) in ~400 lines of asyncio.
 **Why:** a real broker with permissive defaults would happily accept a client
 that then tries to use it as a message bus; more importantly, Mosquitto does not
 log in our data model. Owning the packet loop means every CONNECT, SUBSCRIBE and
-PUBLISH is written as one JSONL record with `IP-Adresse`, `Session_ID` and
-`Angriffskategorie`, and the dummy device publisher can be part of the same
+PUBLISH is written as one JSONL record with `source_ip`, `session_id` and
+`attack_category`, and the dummy device publisher can be part of the same
 process. The broker also receives Home Assistant's mirrored state changes on
 `homeassistant/<domain>/<object_id>/state`, so the two smart-home services
 look like one system.

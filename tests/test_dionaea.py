@@ -38,7 +38,7 @@ def read_records(tmp_path: Path) -> list[dict]:
 
 
 def test_classify_request_covers_scanner_families():
-    """Exploit families get their own Angriffskategorie."""
+    """Exploit families get their own attack_category."""
     assert dionaea.classify_request("GET", "/shellshock") == "rce_attempt"
     assert dionaea.classify_request("GET", "/cgi-bin/luci") == "cgi_probe"
     assert dionaea.classify_request("POST", "/upnp/control") == "upnp_probe"
@@ -67,13 +67,13 @@ def test_uploaded_payload_is_captured_and_hashed(capture_server, tmp_path):
     assert error.value.headers["Server"] == dionaea.SERVER_HEADER
 
     record = read_records(tmp_path)[0]
-    assert record["Angriffskategorie"] == "payload_upload"
-    assert record["Protokoll"] == "http"
-    assert record["Port"] == 80
-    assert record["IP-Adresse"] == "127.0.0.1"
+    assert record["attack_category"] == "payload_upload"
+    assert record["protocol"] == "http"
+    assert record["port"] == 80
+    assert record["source_ip"] == "127.0.0.1"
     assert record["body_sha256"]
     assert Path(record["stored_path"]).read_bytes() == payload
-    for field in ("Log_ID", "Zeitstempel", "Session_ID", "Startzeit", "Zeitstempel_erster_Kontakt", "Datum"):
+    for field in ("log_id", "timestamp", "session_id", "start_time", "first_contact_timestamp", "date"):
         assert field in record
 
 
@@ -88,7 +88,7 @@ def test_get_request_is_logged_without_body(capture_server, tmp_path):
         urllib.request.urlopen(f"http://{host}:{port}/", timeout=5)
 
     record = read_records(tmp_path)[0]
-    assert record["Angriffskategorie"] == "http_probe"
+    assert record["attack_category"] == "http_probe"
     assert record["stored_path"] == ""
     assert record["body_size"] == 0
 

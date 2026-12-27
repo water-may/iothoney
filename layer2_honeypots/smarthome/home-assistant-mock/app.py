@@ -12,12 +12,12 @@ The mock imitates a small but believable Home Assistant installation:
   ``POST /api/services/<domain>/<service>`` calls;
 * exploit-probe traps for Home Assistant Supervisor, ingress, error-log,
   static-file and path-traversal probes, each tagged with its own
-  ``Angriffskategorie``;
+  ``attack_category``;
 * best-effort mirroring of device state changes onto the MQTT mock broker so
   the smart-home layer feels like one system.
 
-Every request is written as JSONL using the canonical German data-model fields
-from AGENTS.md. The Server header is scrubbed and the first ``X-Forwarded-For``
+Every request is written as JSONL using the canonical English snake_case
+data-model fields from AGENTS.md. The Server header is scrubbed and the first ``X-Forwarded-For``
 entry is used as the attacker IP, exactly like the previous version.
 
 Run with::
@@ -634,7 +634,7 @@ def is_path_traversal(raw_path: str, query: str = "") -> bool:
 
 
 def classify_route(path: str) -> str:
-    """Map a request path to a coarse attack category (``Angriffskategorie``).
+    """Map a request path to a coarse ``attack_category``.
 
     Exploit-probe routes are checked first so they get their own specific tag
     instead of falling into the generic ``api_probe`` / ``catch_all`` buckets.
@@ -707,9 +707,9 @@ def write_log(route_name: str, captured: dict | None = None) -> None:
     """Append one JSONL record describing the current request.
 
     The record carries the ``Log_Entry``, ``Session`` and ``Attacker`` fields
-    with the exact names mandated by AGENTS.md and the legacy English keys
-    consumed by the existing Logstash pipeline. Captured auth material is kept
-    both in ``Payload`` (raw body) and in a structured ``credentials`` field.
+    with the exact names mandated by AGENTS.md plus route/method/header details.
+    Captured auth material is kept both in ``payload`` (raw body) and in a
+    structured ``credentials`` field.
     """
     raw_body = request.get_data(as_text=True)[:4000]
     parsed_json = None
@@ -730,26 +730,23 @@ def write_log(route_name: str, captured: dict | None = None) -> None:
 
     record = {
         # --- canonical data model fields (AGENTS.md) ---
-        "Log_ID": str(uuid.uuid4()),
-        "Zeitstempel": now,
-        "Angriffskategorie": category,
-        "Payload": raw_body,
-        "Session_ID": str(uuid.uuid4()),
-        "Startzeit": now,
-        "Endzeit": now,
-        "Protokoll": "http",
-        "Port": 8123,
-        "IP-Adresse": client_ip,
-        "Zeitstempel_erster_Kontakt": now,
-        "Datum": now,
-        "bekannt": False,
-        # --- legacy keys, consumed by the current Logstash pipeline ---
-        "event_id": str(uuid.uuid4()),
+        "log_id": str(uuid.uuid4()),
         "timestamp": now,
-        "service": "smart-home",
-        "service_name": "home-assistant-mock",
+        "attack_category": category,
+        "payload": raw_body,
+        "session_id": str(uuid.uuid4()),
+        "start_time": now,
+        "end_time": now,
         "protocol": "http",
         "port": 8123,
+        "source_ip": client_ip,
+        "first_contact_timestamp": now,
+        "date": now,
+        "known": False,
+        # --- request details ---
+        "event_id": str(uuid.uuid4()),
+        "service": "smart-home",
+        "service_name": "home-assistant-mock",
         "route": route_name,
         "category": category,
         "src_ip": client_ip,

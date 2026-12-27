@@ -354,17 +354,17 @@ def _event_context(event: dict[str, object]) -> dict[str, object]:
     """Build canonical Attacker and Session context from a Cowrie event."""
     timestamp = str(event.get("timestamp") or utc_now())
     context: dict[str, object] = {
-        "Zeitstempel_erster_Kontakt": timestamp,
-        "Datum": timestamp,
-        "Startzeit": timestamp,
-        "bekannt": False,
+        "first_contact_timestamp": timestamp,
+        "date": timestamp,
+        "start_time": timestamp,
+        "known": False,
     }
     source_ip = event.get("src_ip")
     if isinstance(source_ip, str):
-        context["IP-Adresse"] = source_ip
+        context["source_ip"] = source_ip
     session_id = event.get("session")
     if session_id:
-        context["Session_ID"] = str(session_id)
+        context["session_id"] = str(session_id)
     return context
 
 
@@ -399,12 +399,12 @@ def store_payload(
     context = _event_context(event or {})
     now = utc_now()
     record: dict[str, object] = {
-        "Log_ID": str(uuid.uuid4()),
-        "Zeitstempel": now,
-        "Angriffskategorie": "download_capture",
-        "Payload": json.dumps({"url": source_url, "sha256": sha256, "size_bytes": len(data)}, ensure_ascii=False),
-        "Protokoll": urlsplit(source_url).scheme.lower(),
-        "Port": _port_for_url(source_url),
+        "log_id": str(uuid.uuid4()),
+        "timestamp": now,
+        "attack_category": "download_capture",
+        "payload": json.dumps({"url": source_url, "sha256": sha256, "size_bytes": len(data)}, ensure_ascii=False),
+        "protocol": urlsplit(source_url).scheme.lower(),
+        "port": _port_for_url(source_url),
         "sha256": sha256,
         "size_bytes": len(data),
         "source_url": source_url,
@@ -413,8 +413,8 @@ def store_payload(
         **elf,
         **context,
     }
-    if not record["Protokoll"]:
-        record["Protokoll"] = "unknown"
+    if not record["protocol"]:
+        record["protocol"] = "unknown"
     append_metadata(metadata_path, record)
     return record
 
@@ -508,12 +508,12 @@ class CowrieLogWatcher:
                 )
             except Exception as error:
                 record = {
-                    "Log_ID": str(uuid.uuid4()),
-                    "Zeitstempel": utc_now(),
-                    "Angriffskategorie": "download_capture_failed",
-                    "Payload": json.dumps({"url": target.url, "error": str(error)}, ensure_ascii=False),
-                    "Protokoll": urlsplit(target.url).scheme.lower() or "unknown",
-                    "Port": _port_for_url(target.url),
+                    "log_id": str(uuid.uuid4()),
+                    "timestamp": utc_now(),
+                    "attack_category": "download_capture_failed",
+                    "payload": json.dumps({"url": target.url, "error": str(error)}, ensure_ascii=False),
+                    "protocol": urlsplit(target.url).scheme.lower() or "unknown",
+                    "port": _port_for_url(target.url),
                     "source_url": target.url,
                     "tool": target.tool,
                     **_event_context(event),

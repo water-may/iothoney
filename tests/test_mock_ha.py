@@ -56,7 +56,7 @@ def read_records(tmp_path: Path) -> list[dict]:
 
 
 def test_classify_route_groups_interactions(ha_module):
-    """Every probe class maps to the coarse Angriffskategorie used in ELK."""
+    """Every probe class maps to the coarse attack_category used in ELK."""
     assert ha_module.classify_route("/") == "web_ui"
     assert ha_module.classify_route("lovelace") == "web_ui"
     assert ha_module.classify_route("api/states") == "api_states"
@@ -193,10 +193,10 @@ def test_login_flow_captures_credentials_and_rejects_invalid(client, tmp_path):
     records = read_records(tmp_path)
     assert len(records) == 2
     login_record = records[-1]
-    assert login_record["Angriffskategorie"] == "auth_probe"
+    assert login_record["attack_category"] == "auth_probe"
     assert login_record["credentials"]["username"] == "root"
     assert login_record["credentials"]["password"] == "toor"
-    assert json.loads(login_record["Payload"])["username"] == "root"
+    assert json.loads(login_record["payload"])["username"] == "root"
 
 
 def test_login_flow_success_and_token_exchange(client, tmp_path):
@@ -246,7 +246,7 @@ def test_login_flow_success_and_token_exchange(client, tmp_path):
     assert bad.get_json()["error"] == "invalid_grant"
 
     records = read_records(tmp_path)
-    assert records[-1]["Angriffskategorie"] == "auth_probe"
+    assert records[-1]["attack_category"] == "auth_probe"
     assert records[-1]["credentials"]["code"] == "bogus"
 
 
@@ -284,7 +284,7 @@ def test_exploit_probes_classified_and_answered(client, tmp_path):
     assert b"root:x:0:0" in passwd.data
 
     records = read_records(tmp_path)
-    categories = [record["Angriffskategorie"] for record in records]
+    categories = [record["attack_category"] for record in records]
     assert categories == [
         "hassio_probe",
         "hassio_ingress_probe",
@@ -303,7 +303,7 @@ def test_catch_all_route_never_returns_404(client):
     assert b"Home Assistant" in response.data
 
 
-def test_request_log_uses_canonical_german_fields(client, tmp_path):
+def test_request_log_uses_canonical_fields(client, tmp_path):
     """Each request is logged with the exact 5-entity field names."""
     client.get("/api/states", headers={"User-Agent": "curl/8.0"})
     records = read_records(tmp_path)
@@ -311,25 +311,25 @@ def test_request_log_uses_canonical_german_fields(client, tmp_path):
     assert len(records) == 1
     record = records[0]
     for field in (
-        "Log_ID",
-        "Zeitstempel",
-        "Angriffskategorie",
-        "Payload",
-        "Session_ID",
-        "Startzeit",
-        "Endzeit",
-        "Protokoll",
-        "Port",
-        "IP-Adresse",
-        "Zeitstempel_erster_Kontakt",
-        "Datum",
-        "bekannt",
+        "log_id",
+        "timestamp",
+        "attack_category",
+        "payload",
+        "session_id",
+        "start_time",
+        "end_time",
+        "protocol",
+        "port",
+        "source_ip",
+        "first_contact_timestamp",
+        "date",
+        "known",
     ):
         assert field in record, f"missing canonical field {field}"
-    assert record["Angriffskategorie"] == "api_states"
-    assert record["Protokoll"] == "http"
-    assert record["Port"] == 8123
-    assert record["bekannt"] is False
+    assert record["attack_category"] == "api_states"
+    assert record["protocol"] == "http"
+    assert record["port"] == 8123
+    assert record["known"] is False
 
 
 def test_forwarded_for_header_becomes_attacker_ip(client, tmp_path):
@@ -337,7 +337,7 @@ def test_forwarded_for_header_becomes_attacker_ip(client, tmp_path):
     client.get("/api/states", headers={"X-Forwarded-For": "203.0.113.9, 172.18.0.1"})
     record = read_records(tmp_path)[0]
 
-    assert record["IP-Adresse"] == "203.0.113.9"
+    assert record["source_ip"] == "203.0.113.9"
     assert record["peer_ip"] == "127.0.0.1"
 
 
@@ -355,7 +355,7 @@ def test_post_body_is_captured_in_payload(client, tmp_path):
     client.post("/api/services/light/turn_on", data='{"entity_id": "light.living_room"}')
     record = read_records(tmp_path)[0]
 
-    assert json.loads(record["Payload"]) == {"entity_id": "light.living_room"}
+    assert json.loads(record["payload"]) == {"entity_id": "light.living_room"}
     assert record["body_json"] == {"entity_id": "light.living_room"}
 
 

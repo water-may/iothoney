@@ -121,23 +121,23 @@ class MQTTBroker:
         fields with the exact names mandated by AGENTS.md.
         """
         record: dict[str, Any] = {
-            "Log_ID": str(uuid.uuid4()),
-            "Zeitstempel": utc_now(),
-            "Angriffskategorie": category,
-            "Payload": payload,
+            "log_id": str(uuid.uuid4()),
+            "timestamp": utc_now(),
+            "attack_category": category,
+            "payload": payload,
         }
 
         if client is not None:
             record.update(
                 {
-                    "Session_ID": client.session_id,
-                    "Startzeit": client.connected_at,
-                    "Protokoll": "mqtt",
-                    "Port": self.port,
-                    "IP-Adresse": client.peer_ip,
-                    "Datum": client.first_contact,
-                    "Zeitstempel_erster_Kontakt": client.first_contact,
-                    "bekannt": False,
+                    "session_id": client.session_id,
+                    "start_time": client.connected_at,
+                    "protocol": "mqtt",
+                    "port": self.port,
+                    "source_ip": client.peer_ip,
+                    "date": client.first_contact,
+                    "first_contact_timestamp": client.first_contact,
+                    "known": False,
                     "Client-ID": client.client_id,
                 }
             )
@@ -356,7 +356,7 @@ class MQTTBroker:
             "mqtt_disconnect",
             {"subscriptions": client.subscriptions},
             client,
-            Endzeit=utc_now(),
+            end_time=utc_now(),
         )
         try:
             client.writer.close()

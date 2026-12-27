@@ -129,7 +129,7 @@ def test_remaining_length_encoding_round_trips(broker_module, length):
     assert asyncio.run(decode()) == length
 
 
-def test_log_event_writes_canonical_german_fields(broker_module, tmp_path):
+def test_log_event_writes_canonical_fields(broker_module, tmp_path):
     """Connection records carry the exact 5-entity field names."""
     broker = broker_module.MQTTBroker(log_path=str(tmp_path / "mqtt.jsonl"))
     client = make_client(broker_module, FakeWriter())
@@ -139,24 +139,24 @@ def test_log_event_writes_canonical_german_fields(broker_module, tmp_path):
 
     record = read_log(broker_module, broker)[0]
     for field in (
-        "Log_ID",
-        "Zeitstempel",
-        "Angriffskategorie",
-        "Payload",
-        "Session_ID",
-        "Startzeit",
-        "Protokoll",
-        "Port",
-        "IP-Adresse",
-        "Datum",
-        "Zeitstempel_erster_Kontakt",
-        "bekannt",
+        "log_id",
+        "timestamp",
+        "attack_category",
+        "payload",
+        "session_id",
+        "start_time",
+        "protocol",
+        "port",
+        "source_ip",
+        "date",
+        "first_contact_timestamp",
+        "known",
     ):
         assert field in record, f"missing canonical field {field}"
-    assert record["Protokoll"] == "mqtt"
-    assert record["Port"] == 1883
-    assert record["IP-Adresse"] == "203.0.113.5"
-    assert record["bekannt"] is False
+    assert record["protocol"] == "mqtt"
+    assert record["port"] == 1883
+    assert record["source_ip"] == "203.0.113.5"
+    assert record["known"] is False
 
 
 def test_connect_is_acknowledged_and_logged(broker_module, tmp_path):
@@ -169,7 +169,7 @@ def test_connect_is_acknowledged_and_logged(broker_module, tmp_path):
 
     assert client.client_id == "scanner-9"
     assert bytes(writer.written) == bytes([0x20, 0x02, 0x00, 0x00])
-    assert read_log(broker_module, broker)[0]["Angriffskategorie"] == "mqtt_connect"
+    assert read_log(broker_module, broker)[0]["attack_category"] == "mqtt_connect"
 
 
 def test_publish_is_logged_and_fanned_out(broker_module, tmp_path):
@@ -185,9 +185,9 @@ def test_publish_is_logged_and_fanned_out(broker_module, tmp_path):
     broker._handle_publish(publisher, payload, flags=0)
 
     record = read_log(broker_module, broker)[0]
-    assert record["Angriffskategorie"] == "mqtt_publish"
+    assert record["attack_category"] == "mqtt_publish"
     assert record["Topic"] == "homeassistant/light/state"
-    assert record["Payload"]["payload"] == '{"state": "on"}'
+    assert record["payload"]["payload"] == '{"state": "on"}'
     assert bytes(subscriber_writer.written)[0] >> 4 == broker_module.PUBLISH
 
 
@@ -202,11 +202,11 @@ def test_subscribe_registers_filter_and_acknowledges(broker_module, tmp_path):
 
     assert client.subscriptions == ["smart_home/+/state"]
     assert bytes(writer.written)[0] >> 4 == broker_module.SUBACK
-    assert read_log(broker_module, broker)[0]["Angriffskategorie"] == "mqtt_subscribe"
+    assert read_log(broker_module, broker)[0]["attack_category"] == "mqtt_subscribe"
 
 
 def test_disconnect_logs_end_of_session(broker_module, tmp_path):
-    """Closing a client records ``Endzeit`` for the Session entity."""
+    """Closing a client records ``end_time`` for the Session entity."""
     broker = broker_module.MQTTBroker(log_path=str(tmp_path / "mqtt.jsonl"))
     writer = FakeWriter()
     client = make_client(broker_module, writer)
@@ -215,8 +215,8 @@ def test_disconnect_logs_end_of_session(broker_module, tmp_path):
     asyncio.run(broker._close_client(client))
 
     record = read_log(broker_module, broker)[-1]
-    assert record["Angriffskategorie"] == "mqtt_disconnect"
-    assert "Endzeit" in record
+    assert record["attack_category"] == "mqtt_disconnect"
+    assert "end_time" in record
     assert writer.closed is True
     assert writer not in broker.clients
 

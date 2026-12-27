@@ -5,17 +5,17 @@
 2. `layer2_honeypots/`:
    - `smarthome/`: Home Assistant mock (:8123) with login UI, `/auth/login_flow` + `/auth/token` flow and decoy accounts, 7 stateful entities, `POST /api/services/...`, exploit-probe traps, and MQTT state mirroring; MQTT broker (:1883) with dummy devices; both scrub framework headers.
    - `cowrie/`: SSH/Telnet with BusyBox verification (`echo`, `cat /bin/sh`), scrubbed banners, and fresh SSH host-keys on every container start (tmpfs state). `cowrie.cfg`, `userdb.txt` and `honeyfs/` are mounted read-only (`:ro,z`); `logs/cowrie` is prepared by a one-shot `cowrie-log-init` for UID 999.
-   - `dionaea/`: HTTP/Payload capture with scrubbed banners. The stack runs the upstream `dinotools/dionaea` image; the local `app.py` and `Dockerfile` are reference-only.
+   - `dionaea/`: HTTP payload capture with scrubbed banners. The stack runs the upstream `dinotools/dionaea` image; the local `app.py` and `Dockerfile` are reference-only.
    - `orchestrator/`: Config loader + periodic container reset script (manual/opt-in). Logstash ingests both `config.jsonl` and `reset.jsonl`.
 3. `layer3_quarantine/`: Decoupled watcher for `wget`/`curl`/`tftp` commands; downloads ELF binaries, computes SHA-256 + ELF architecture, logs JSON. Samples are written to the shared quarantine volume; mount that filesystem `noexec` on the host/VPS.
 4. `layer4_pipeline/`: Logstash -> Elasticsearch + Kibana, plus raw PCAP capture. Raw PCAPs are captured to `./pcaps/` by a tcpdump sidecar (ring-buffered: 10 MB per file, 5 files) alongside the ELK pipeline; `pcaps/` stays gitignored.
 
 ## Data Model (Use Exact Field Names in Logs & Pipelines)
-- `Attacker`: IP-Adresse, Zeitstempel_erster_Kontakt, Datum, bekannt
-- `Session`: Session_ID, Startzeit, Endzeit, Protokoll, Port
-- `Log_Entry`: Log_ID, Zeitstempel, Angriffskategorie, Payload
-- `Honeypot_Config`: Anzahl_Container, Logginglevel, aktive_Dienste
-- `simulierter_Dienst`: Service_ID, Kategorie, Exposed_Port, Docker_Container_ID, Status
+- `Attacker`: source_ip, first_contact_timestamp, date, known
+- `Session`: session_id, start_time, end_time, protocol, port
+- `Log_Entry`: log_id, timestamp, attack_category, payload
+- `Honeypot_Config`: container_count, logging_level, active_services
+- `simulated_service`: service_id, category, exposed_port, docker_container_id, status
 
 ## Hard Rules (Grading Requirements)
 - Local Reproducibility: `docker-compose.yml` MUST run locally on a standard Docker bridge network (`make up`). Put VPS `macvlan` and `iptables` overrides in `docker-compose.vps.yml`.
