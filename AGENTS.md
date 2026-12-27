@@ -3,10 +3,10 @@
 ## Architecture (Strict 4-Layer Separation)
 1. `layer1_perimeter/`: Reverse-Proxy + Noise-Filter (tag/drop Shodan & Censys IPs) + VPS `iptables` egress-blocking scripts. Exposed ports: TCP 22, 23, 80, 1883, 8123.
 2. `layer2_honeypots/`:
-   - `smarthome/`: Home Assistant (:8123) + MQTT (:1883) with realistic dummy devices and scrubbed headers.
-   - `cowrie/`: SSH/Telnet with BusyBox verification (`echo`, `cat /bin/sh`), scrubbed banners, and fresh SSH host-keys on every container start.
-   - `dionaea/`: HTTP/Payload capture with scrubbed banners.
-   - `orchestrator/`: Config loader + periodic container reset script.
+   - `smarthome/`: Home Assistant mock (:8123) with login UI, `/auth/login_flow` + `/auth/token` flow and decoy accounts, 7 stateful entities, `POST /api/services/...`, exploit-probe traps, and MQTT state mirroring; MQTT broker (:1883) with dummy devices; both scrub framework headers.
+   - `cowrie/`: SSH/Telnet with BusyBox verification (`echo`, `cat /bin/sh`), scrubbed banners, and fresh SSH host-keys on every container start (tmpfs state). `cowrie.cfg`, `userdb.txt` and `honeyfs/` are mounted read-only (`:ro,z`); `logs/cowrie` is prepared by a one-shot `cowrie-log-init` for UID 999.
+   - `dionaea/`: HTTP/Payload capture with scrubbed banners. The stack runs the upstream `dinotools/dionaea` image; the local `app.py` and `Dockerfile` are reference-only.
+   - `orchestrator/`: Config loader + periodic container reset script (manual/opt-in). Logstash ingests both `config.jsonl` and `reset.jsonl`.
 3. `layer3_quarantine/`: Decoupled watcher for `wget`/`curl`/`tftp` commands; downloads ELF binaries, computes SHA-256 + ELF architecture, logs JSON. Samples are written to the shared quarantine volume; mount that filesystem `noexec` on the host/VPS.
 4. `layer4_pipeline/`: Logstash -> Elasticsearch + Kibana, plus raw PCAP capture. Raw PCAPs are captured to `./pcaps/` by a tcpdump sidecar (ring-buffered: 10 MB per file, 5 files) alongside the ELK pipeline; `pcaps/` stays gitignored.
 
@@ -20,12 +20,12 @@
 ## Hard Rules (Grading Requirements)
 - Local Reproducibility: `docker-compose.yml` MUST run locally on a standard Docker bridge network (`make up`). Put VPS `macvlan` and `iptables` overrides in `docker-compose.vps.yml`.
 - Raw Capture: PCAP capture runs by default (`make up`) and rotates files in `./pcaps/`; it must never be committed and must not replace the ELK pipeline.
-- Testing: Every module must have unit tests in `tests/` runnable via `make test`.
+- Testing: Every module must have unit tests in `tests/` runnable via `make test` (currently 71 tests). Python dependencies for the `iothoney` Conda environment are listed in `requirements.txt`.
 - Demo: `examples/simulate_attack.py` (`make demo`) must trigger scanner, SSH/ELF, and Smart-Home probes and print correlated ELK results.
 - Documentation: Add clear docstrings/comments to all key functions.
 
-
 ## Agent Execution & Anti-Loop Rules
-- **Circuit Breaker:** If the same command, script, or URL fetch fails **2 times**, STOP immediately, explain the exact error, and ask me what to do. Never loop or guess GitHub URLs.
-- **Python Environment:** Always run Python and `pytest` via `conda run -n iothoney python ...` (or `conda run -n iothoney pytest`). Do not install packages into `(base)`.
-- **Self-Verification:** After finishing a phase, run `docker compose config -q`, `docker compose up -d --build`, `conda run -n iothoney pytest`, and the relevant `curl`/`ssh-keyscan` checks yourself. Report only verified results.
+- **Hard Stop on System/Host Errors:** If you hit `Permission denied`, SELinux denials, `shell busy`, missing Conda/Docker access, or any host OS error, **STOP IMMEDIATELY on the first failure**. Do NOT retry, do NOT run extra diagnostic commands, and do NOT debate scope. Print the exact error in 3 lines and ask me to fix it.
+- **Tool-Call Budget:** Never run more than **3 read/diagnostic commands** in a row without either editing a file or asking me a question.
+- **Circuit Breaker:** If any test or build command fails **2 times**, stop immediately, report the exact error, and wait for instructions.
+- **Python Environment:** Always run Python and `pytest` via `conda run -n iothoney ...`; install dependencies from `requirements.txt`.

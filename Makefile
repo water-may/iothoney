@@ -1,4 +1,4 @@
-.PHONY: up down test demo logs ps config clean audit
+.PHONY: up down test demo logs ps config clean
 
 # The test environment lives in a named Conda environment. `conda run` is
 # sensitive to a stale CONDA_SHLVL / CONDA_DEFAULT_ENV pair inherited from an

@@ -32,6 +32,30 @@ services:
       - -c
       - "chown 0:${HONEYPOT_GID:-1000} /quarantine && chmod 2770 /quarantine"
 
+  # Cowrie writes its JSONL log as UID/GID 999; prepare the host mount first.
+  cowrie-log-init:
+    image: busybox:1.36
+    container_name: honeypot-cowrie-log-init
+    user: "0:0"
+    restart: "no"
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - FOWNER
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - ./logs/cowrie:/logs/cowrie:rw,z
+    command:
+      - sh
+      - -c
+      - "chown 999:999 /logs/cowrie && chmod 0755 /logs/cowrie"
+
+  # The upstream Cowrie image declares /cowrie/cowrie-git/etc as a VOLUME, so
+  # single-file mounts below it are shadowed by the anonymous volume. Mount the
+  # whole etc directory read-only instead: it carries cowrie.cfg and userdb.txt,
+  # and the read-only mount also prevents runtime writes there.
   cowrie:
     image: cowrie/cowrie:latest
     container_name: honeypot-cowrie
@@ -40,14 +64,17 @@ services:
       - "127.0.0.1:2222:2222"
       - "127.0.0.1:2223:2223"
     volumes:
-      - ./layer2_honeypots/cowrie/etc/cowrie.cfg:/cowrie/cowrie-git/etc/cowrie.cfg:ro
-      - ./logs/cowrie:/cowrie/cowrie-git/var/log/cowrie
+      - ./layer2_honeypots/cowrie/etc:/cowrie/cowrie-git/etc:ro,z
+      - ./layer2_honeypots/cowrie/honeyfs:/cowrie/cowrie-git/honeyfs:ro,z
+      - ./logs/cowrie:/cowrie/cowrie-git/var/log/cowrie:z
       - quarantine-data:/quarantine:rw,z
     group_add:
       - "${HONEYPOT_GID:-1000}"
     tmpfs:
       - "/cowrie/cowrie-git/var/lib/cowrie:uid=999,gid=999"
     depends_on:
+      cowrie-log-init:
+        condition: service_completed_successfully
       quarantine-init:
         condition: service_completed_successfully
     networks:

@@ -1,0 +1,6 @@
+# Python dependencies for the `iothoney` Conda environment used by `make test`
+# and `make demo`. Create/refresh it with:
+#   conda create -n iothoney python=3.11
+#   conda run -n iothoney python -m pip install -r requirements.txt
+flask>=3.1,<4
+pytest>=9,<10
