@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""Interactive profile setup and thin docker compose wrapper for iothoney.
+
+Usage::
+
+    ./iothoney setup    # pick Home Assistant mode + optional layers, write .env
+    ./iothoney up       # docker compose up -d --build with the saved profiles
+    ./iothoney down     # docker compose down with the saved profiles
+    ./iothoney status   # docker compose ps -a with the saved profiles
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import subprocess
+import sys
+from pathlib import Path
+from typing import Callable, Iterable, Sequence
+
+PROJECT_ROOT = Path(__file__).resolve().parent
+ENV_PATH = PROJECT_ROOT / ".env"
+
+HA_MODES = ("mock-ha", "real-ha", "none")
+FEATURES = ("cowrie", "dionaea", "mqtt", "quarantine", "elk", "pcap")
+
+
+class CLIError(RuntimeError):
+    """Raised for user-facing CLI configuration errors."""
+
+
+def build_profiles(ha_mode: str, features: Iterable[str]) -> list[str]:
+    """Build the ordered COMPOSE_PROFILES list from a HA mode and feature toggles.
+
+    ``pcap`` shares ``mock-ha``'s network namespace and is only valid in
+    ``mock-ha`` mode; it is ignored for other HA modes so ``docker compose``
+    never receives an unsatisfiable profile combination.
+    """
+    if ha_mode not in HA_MODES:
+        raise ValueError(f"HA mode must be one of {HA_MODES}, got {ha_mode!r}")
+    selected = set(features)
+    unknown = selected - set(FEATURES)
+    if unknown:
+        raise ValueError(f"unknown feature profile(s): {', '.join(sorted(unknown))}")
+    if "pcap" in selected and ha_mode != "mock-ha":
+        selected.discard("pcap")
+
+    profiles: list[str] = []
+    if ha_mode != "none":
+        profiles.append(ha_mode)
+    for feature in FEATURES:
+        if feature in selected:
+            profiles.append(feature)
+    return profiles
+
+
+def read_profiles(env_path: str | Path = ENV_PATH) -> str | None:
+    """Return the COMPOSE_PROFILES value from a .env file, or None if absent."""
+    path = Path(env_path)
+    if not path.is_file():
+        return None
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if line.startswith("COMPOSE_PROFILES="):
+            return line.split("=", 1)[1].strip()
+    return None
+
+
+def write_profiles(profiles: Sequence[str], env_path: str | Path = ENV_PATH) -> str:
+    """Write ``COMPOSE_PROFILES=...`` into ``.env``, preserving other entries."""
+    path = Path(env_path)
+    line = "COMPOSE_PROFILES=" + ",".join(profiles)
+    existing_lines: list[str] = []
+    if path.is_file():
+        existing_lines = path.read_text(encoding="utf-8").splitlines()
+    output: list[str] = []
+    replaced = False
+    for existing in existing_lines:
+        if existing.strip().startswith("COMPOSE_PROFILES="):
+            if not replaced:
+                output.append(line)
+                replaced = True
+            continue
+        output.append(existing)
+    if not replaced:
+        output.append(line)
+    content = "\n".join(output).rstrip("\n") + "\n"
+    path.write_text(content, encoding="utf-8")
+    return content
+
+
+def _prompt_yes_no(
+    question: str,
+    default: bool,
+    input_fn: Callable[[str], str],
+) -> bool:
+    suffix = "[Y/n]" if default else "[y/N]"
+    answer = input_fn(f"{question} {suffix}: ").strip().lower()
+    if not answer:
+        return default
+    if answer in {"y", "yes", "1", "true", "on"}:
+        return True
+    if answer in {"n", "no", "0", "false", "off"}:
+        return False
+    return default
+
+
+def _prompt_ha_mode(input_fn: Callable[[str], str], output_fn: Callable[[str], None]) -> str:
+    while True:
+        answer = input_fn(f"Home Assistant mode (mock-ha/real-ha/none) [mock-ha]: ").strip()
+        if not answer:
+            answer = "mock-ha"
+        if answer in HA_MODES:
+            return answer
+        output_fn(f"Invalid mode {answer!r}; choose one of {', '.join(HA_MODES)}.")
+
+
+def run_setup(
+    input_fn: Callable[[str], str] = input,
+    output_fn: Callable[[str], None] = print,
+    env_path: str | Path = ENV_PATH,
+) -> list[str]:
+    """Interactively select profiles and write them to ``.env``."""
+    output_fn("iothoney setup - choose the services to enable")
+    ha_mode = _prompt_ha_mode(input_fn, output_fn)
+
+    features: list[str] = []
+    for feature in FEATURES:
+        default = feature != "pcap" or ha_mode == "mock-ha"
+        if _prompt_yes_no(f"Enable {feature}?", default, input_fn):
+            features.append(feature)
+
+    if "pcap" in features and ha_mode != "mock-ha":
+        output_fn("Note: pcap shares mock-ha's network namespace; skipping pcap (requires mock-ha mode).")
+        features.remove("pcap")
+
+    profiles = build_profiles(ha_mode, features)
+    write_profiles(profiles, env_path)
+    output_fn(f"Wrote {env_path}: COMPOSE_PROFILES={','.join(profiles)}")
+    return profiles
+
+
+def compose_env(env_path: str | Path = ENV_PATH) -> dict[str, str]:
+    """Return the process environment for docker compose using the saved .env."""
+    profiles = read_profiles(env_path)
+    if profiles is None:
+        raise CLIError(f"{env_path} has no COMPOSE_PROFILES entry; run ./iothoney setup first")
+    env = os.environ.copy()
+    env["COMPOSE_PROFILES"] = profiles
+    return env
+
+
+COMPOSE_COMMANDS = {
+    "up": ["up", "-d", "--build"],
+    "down": ["down"],
+    "status": ["ps", "-a"],
+}
+
+
+def run_compose(action: str, env_path: str | Path = ENV_PATH) -> int:
+    """Run ``docker compose`` with the subcommand mapped from ``action``."""
+    if action not in COMPOSE_COMMANDS:
+        raise CLIError(f"unknown compose action: {action}")
+    env = compose_env(env_path)
+    try:
+        return subprocess.call(
+            ["docker", "compose", *COMPOSE_COMMANDS[action]],
+            cwd=PROJECT_ROOT,
+            env=env,
+        )
+    except FileNotFoundError as error:
+        raise CLIError("docker executable not found on PATH") from error
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    """CLI entry point."""
+    parser = argparse.ArgumentParser(prog="iothoney", description=__doc__)
+    parser.add_argument("command", choices=("setup", "up", "down", "status"))
+    args = parser.parse_args(argv)
+
+    if args.command == "setup":
+        run_setup()
+        return 0
+    try:
+        return run_compose(args.command)
+    except CLIError as error:
+        print(f"iothoney: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,9 @@
+# Minimal configuration for the real Home Assistant honeypot profile.
+#
+# default_config loads the standard integrations (frontend/Lovelace, auth,
+# API, history, logbook, ...). demo provides authentic interactive smart-home
+# entities (lights, locks, climate, alarm control panel, sensors, ...) so the
+# real installation boots with something to explore without any external
+# devices or cloud setup.
+default_config:
+demo:

@@ -1,4 +1,4 @@
-.PHONY: up down test demo logs ps config clean
+.PHONY: setup up down test demo logs ps config clean
 
 # The test environment lives in a named Conda environment. `conda run` is
 # sensitive to a stale CONDA_SHLVL / CONDA_DEFAULT_ENV pair inherited from an
@@ -7,6 +7,9 @@
 # while still running inside the iothoney environment.
 CONDA_ENV ?= iothoney
 CONDA_RUN = env -u CONDA_SHLVL -u CONDA_DEFAULT_ENV -u CONDA_PROMPT_MODIFIER conda run -n $(CONDA_ENV)
+
+setup:
+	./iothoney setup
 
 up:
 	docker compose up -d --build

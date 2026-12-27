@@ -208,7 +208,7 @@ address family.
 and `make test` / `make demo` running through `conda run -n iothoney`. The
 Makefile clears inherited `CONDA_SHLVL`/`CONDA_DEFAULT_ENV`/`CONDA_PROMPT_MODIFIER`
 so activation stays deterministic from a stale shell. The suite currently
-collects 71 tests; no test needs Docker, the network, or a running stack.
+collects 84 tests; no test needs Docker, the network, or a running stack.
 
 **Why:** the grading environment requires `conda run -n iothoney`, and a
 `requirements.txt` makes the environment reproducible without installing into

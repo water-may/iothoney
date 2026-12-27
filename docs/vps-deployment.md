@@ -63,7 +63,8 @@ docker compose -f docker-compose.yml -f docker-compose.vps.yml config -q
 | `HONEYPOT_MQTT_PORT` | `1883` | Home Assistant mock MQTT mirroring |
 | `HONEYPOT_SERVER_HEADER` | `nginx/1.18.0 (Ubuntu)` | Home Assistant mock `Server` banner (and reference Dionaea app) |
 | `HONEYPOT_JWT_SECRET` | `honeypot-decoy-signing-key` | Home Assistant mock decoy JWT signing |
-| `HONEYPOT_LOG_DIR` | `/logs/mock-ha` | Home Assistant mock JSONL output directory |
+| `HONEYPOT_LOG_DIR` | `/logs/mock-ha` | Home Assistant mock / capture proxy JSONL output directory |
+| `UPSTREAM_URL` | `http://real-ha:8123` | `ha-capture-proxy` forwarding target (profile `real-ha`) |
 | `DIONAEA_SERVER_HEADER` | `nginx/1.18.0 (Ubuntu)` | Reference-only `dionaea/app.py` |
 | `ORCHESTRATOR_LOG` | `/logs/orchestrator/config.jsonl` | `orchestrator/config_loader.py` `--log` default |
 
@@ -88,6 +89,14 @@ docker compose -f docker-compose.yml -f docker-compose.vps.yml config -q
 | `QUARANTINE_WATCHER_IP` | `""` | IPv4 address allowed outbound TCP 80/443 and UDP 69 (ingress/egress exception) |
 | `IPTABLES_BIN` | `iptables` | IPv4 binary override |
 | `IP6TABLES_BIN` | `ip6tables` | IPv6 binary override |
+
+### CLI / profile variable
+
+`./iothoney setup` (`make setup`) writes `COMPOSE_PROFILES=...` to the
+gitignored `.env`; Docker Compose reads it automatically, and `./iothoney
+up|down|status` pass it explicitly. Select one HA mode (`mock-ha` or
+`real-ha`) plus optional `cowrie`, `dionaea`, `mqtt`, `quarantine`, `elk`,
+and `pcap` (requires `mock-ha`).
 
 ### Makefile variable
 
@@ -151,6 +160,9 @@ protection already in place: every sample is written mode 0600 and the volume is
 mounted read-only in Logstash.
 
 ## 4. Start the stack
+
+Configure profiles first (`./iothoney setup` or `COMPOSE_PROFILES=...` in `.env`),
+then start the merged stack:
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.vps.yml up -d --build
@@ -246,7 +258,7 @@ ls -l ./pcaps/                                # honeypot.pcap0 .. honeypot.pcap4
 # Pipeline is receiving
 curl -s 'http://127.0.0.1:9200/_cat/indices/honeypot-*?v'
 
-# Host test suite (71 tests)
+# Host test suite (84 tests)
 make test
 
 # Noise filter classifies a known scanner
@@ -270,6 +282,10 @@ python -m layer1_perimeter.noise_filter.noise_filter 71.6.135.131
   `python layer2_honeypots/orchestrator/reset_loop.py --config layer2_honeypots/orchestrator/config.yaml --log /srv/iothoney/logs/orchestrator/reset.jsonl --once`.
   It needs the Docker socket and restarts honeypots, so do not enable it before
   the deployment is stable.
+* **Real Home Assistant:** profile `real-ha` runs `real-ha` (no host port)
+  behind `ha-capture-proxy`; both register the `ha-backend` network alias in
+  place of `mock-ha`. The VPS public port 8123 still reaches the configured
+  HA backend through Docker, while real HA itself stays internal.
 * **Smart-home emulation:** the Home Assistant mock serves the login UI,
   `/auth/login_flow` + `/auth/token` (decoy accounts `admin` /
   `homeassistant`), 7 stateful entities and `POST /api/services/...`, and mirrors
